@@ -1,0 +1,82 @@
+import 'package:flutter/foundation.dart';
+import 'team_role.dart';
+
+@immutable
+class UserProfile {
+  final String id;
+  final String name;
+  final String email;
+  final Set<TeamRole> roles;
+  final String? profileImageUrl;
+
+  const UserProfile({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.roles,
+    this.profileImageUrl,
+  });
+
+  // Permission Getters
+  
+  /// The ONLY role that can Create Events, set Date/Time/Location, and assign profiles to roles.
+  bool get isMusicDirector => roles.contains(TeamRole.musicDirector);
+
+  /// Worship Leader role check
+  bool get isWorshipLeader => roles.contains(TeamRole.worshipLeader);
+
+  /// Singer role check. Worship Leader is a subset of Singer, so if they are a worship leader they are also a singer.
+  bool get isSinger => roles.contains(TeamRole.singer) || roles.contains(TeamRole.worshipLeader);
+
+  /// Helper to check if they have any instrumentalist role assigned.
+  bool get isInstrumentalist => roles.any((role) =>
+      role == TeamRole.guitarist ||
+      role == TeamRole.acousticGuitarist ||
+      role == TeamRole.bassist ||
+      role == TeamRole.drummer ||
+      role == TeamRole.keyboardist);
+
+  /// Convenience getter for Music Director permissions.
+  bool get canCreateEvents => isMusicDirector;
+  bool get canAssignRoles => isMusicDirector;
+
+  UserProfile copyWith({
+    String? id,
+    String? name,
+    String? email,
+    Set<TeamRole>? roles,
+    String? profileImageUrl,
+  }) {
+    return UserProfile(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      roles: roles ?? this.roles,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UserProfile &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          email == other.email &&
+          setEquals(roles, other.roles) &&
+          profileImageUrl == other.profileImageUrl;
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      email.hashCode ^
+      roles.hashCode ^
+      profileImageUrl.hashCode;
+
+  @override
+  String toString() {
+    return 'UserProfile(id: $id, name: $name, email: $email, roles: $roles, profileImageUrl: $profileImageUrl)';
+  }
+}
