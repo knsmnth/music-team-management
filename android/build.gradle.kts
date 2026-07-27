@@ -20,6 +20,11 @@ subprojects {
 }
 
 subprojects {
+    plugins.withId("com.android.library") {
+        val android = extensions.getByName("android") as com.android.build.gradle.BaseExtension
+        android.compileSdkVersion(35)
+    }
+
     val configureAndroid: Project.() -> Unit = {
         if (extensions.findByName("android") != null) {
             val android = extensions.getByName("android") as com.android.build.gradle.BaseExtension
