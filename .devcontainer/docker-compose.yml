@@ -1,0 +1,14 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      # Mount workspace repository
+      - ..:/workspace:cached
+      # Bind mount host ADB configuration so pairing/device authorization keys persist
+      - ${HOME:-${USERPROFILE}}/.android:/root/.android
+    # Use host network mode for effortless local Wi-Fi ADB connection and Web dev server routing
+    network_mode: host
+    # Keep container running indefinitely
+    command: sleep infinity

@@ -1,0 +1,11 @@
+{
+  "dart.flutterSdkPath": "/usr/lib/flutter",
+  "dart.sdkPath": "/usr/lib/flutter/bin/cache/dart-sdk",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "explicit"
+  },
+  "files.associations": {
+    "*.dart": "dart"
+  }
+}

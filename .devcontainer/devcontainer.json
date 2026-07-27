@@ -1,0 +1,29 @@
+{
+  "name": "Portable Flutter Dev Environment (No Android Studio Required)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Dart-Code.flutter",
+        "Dart-Code.dart-code"
+      ],
+      "settings": {
+        "dart.flutterSdkPath": "/usr/lib/flutter",
+        "dart.sdkPath": "/usr/lib/flutter/bin/cache/dart-sdk",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+          "source.organizeImports": "explicit"
+        }
+      }
+    }
+  },
+
+  "forwardPorts": [8081, 5037, 8080],
+
+  "remoteUser": "root",
+
+  "postCreateCommand": "flutter doctor && flutter pub get"
+}
