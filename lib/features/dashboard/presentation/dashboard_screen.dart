@@ -1,8 +1,10 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/dummy_dashboard_data.dart';
+import '../../auth/domain/providers/auth_provider.dart';
 import '../../song_library/domain/entities/song_list.dart';
 import '../../service_calendar/domain/entities/event.dart';
 
@@ -34,15 +36,15 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-/// 1. Header Component with Glassmorphism, User Avatar & Notification Button
-class _DashboardHeader extends StatelessWidget {
+/// 1. Header Component with Glassmorphism, User Avatar, Role Badge & Logout Button
+class _DashboardHeader extends ConsumerWidget {
   const _DashboardHeader();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    const user = DummyDashboardData.currentUser;
+    final user = ref.watch(authProvider) ?? DummyDashboardData.currentUser;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -93,7 +95,7 @@ class _DashboardHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                // Greeting Text
+                // Greeting Text & Primary Role Badge
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,20 +108,55 @@ class _DashboardHeader extends StatelessWidget {
                           color: AppTheme.textSlate,
                         ),
                       ),
-                      Text(
-                        user.name,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              user.name,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: user.isMusicDirector
+                                  ? const Color(0xFF135BEC).withValues(alpha: 0.15)
+                                  : user.isWorshipLeader
+                                      ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
+                                      : const Color(0xFF64748B).withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              user.isMusicDirector
+                                  ? 'Director'
+                                  : user.isWorshipLeader
+                                      ? 'Leader'
+                                      : 'Member',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: user.isMusicDirector
+                                    ? AppTheme.primaryColor
+                                    : user.isWorshipLeader
+                                        ? const Color(0xFF8B5CF6)
+                                        : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                // Notification Button with soft shadow & white/card background
+                // Logout Button
                 Container(
                   decoration: BoxDecoration(
                     color: isDark ? AppTheme.cardColorDark : Colors.white,
@@ -134,17 +171,19 @@ class _DashboardHeader extends StatelessWidget {
                   ),
                   child: IconButton(
                     onPressed: () {
+                      ref.read(authProvider.notifier).logout();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('No new notifications'),
+                          content: Text('Logged out successfully'),
                           duration: Duration(seconds: 1),
                         ),
                       );
                     },
-                    icon: Icon(
-                      Icons.notifications_none_rounded,
-                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                      size: 22,
+                    tooltip: 'Logout',
+                    icon: const Icon(
+                      Icons.logout_rounded,
+                      size: 20,
+                      color: Color(0xFFEF4444),
                     ),
                   ),
                 ),

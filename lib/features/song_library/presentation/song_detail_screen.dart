@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../auth/domain/providers/auth_provider.dart';
 import '../data/dummy_song_data.dart';
 import '../domain/entities/song.dart';
 import '../domain/providers/transposer_provider.dart';
@@ -15,6 +16,8 @@ class SongDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
+
     // Find song from dummy data by id or fallback to default
     final song = DummySongData.songList.firstWhere(
       (s) => s.id == songId,
@@ -60,7 +63,7 @@ class SongDetailScreen extends ConsumerWidget {
               ),
             ),
 
-            // 1. Glassmorphic Header & Overlapping FAB
+            // 1. Glassmorphic Header & Overlapping FAB (Only for Music Directors & Worship Leaders)
             Positioned(
               top: 0,
               left: 0,
@@ -70,19 +73,20 @@ class SongDetailScreen extends ConsumerWidget {
                 alignment: Alignment.bottomCenter,
                 children: [
                   _SongDetailHeader(title: song.title),
-                  Positioned(
-                    bottom: -22,
-                    child: _AddToSetlistFab(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${song.title} added to setlist!'),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
+                  if (user?.canAddSongs == true)
+                    Positioned(
+                      bottom: -22,
+                      child: _AddToSetlistFab(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${song.title} added to setlist!'),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

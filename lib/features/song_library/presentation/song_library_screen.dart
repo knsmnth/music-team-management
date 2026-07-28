@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shimmer_loading.dart';
 import '../data/dummy_song_data.dart';
 import '../data/repositories/song_repository_impl.dart';
 import '../domain/entities/song.dart';
@@ -40,14 +41,21 @@ class SongLibraryScreen extends ConsumerWidget {
                     ref.read(searchQueryProvider.notifier).state = query;
                   },
                 ),
-                // 3. Filter Chips (Horizontal Scroll)
+                // 3. Segmented Control Toggle ("Local Isar" vs "Online API")
+                _LibraryModeSegmentedControl(
+                  isOnline: isOnlineSearch,
+                  onModeChanged: (isOnline) {
+                    ref.read(isOnlineSearchProvider.notifier).state = isOnline;
+                  },
+                ),
+                // 4. Filter Chips (Horizontal Scroll)
                 _FilterChips(
                   selectedCategory: selectedCategory,
                   onCategorySelected: (category) {
                     ref.read(selectedFilterProvider.notifier).state = category;
                   },
                 ),
-                // 4. Song List (Vertical Scroll with AsyncValue .when)
+                // 5. Song List (Vertical Scroll with Shimmer & AsyncValue .when)
                 Expanded(
                   child: filteredSongsAsync.when(
                     data: (filteredSongs) {
@@ -56,6 +64,9 @@ class SongLibraryScreen extends ConsumerWidget {
                           query: searchQuery,
                           category: selectedCategory,
                           isOnlineSearch: isOnlineSearch,
+                          onSwitchToOnline: () {
+                            ref.read(isOnlineSearchProvider.notifier).state = true;
+                          },
                         );
                       }
                       return ListView.separated(
@@ -99,9 +110,7 @@ class SongLibraryScreen extends ConsumerWidget {
                         },
                       );
                     },
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(color: AppTheme.primaryColor),
-                    ),
+                    loading: () => const ShimmerListLoading(itemCount: 6),
                     error: (err, stack) => Center(
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
@@ -117,7 +126,7 @@ class SongLibraryScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            // 5. Floating Action Button (FAB)
+            // 6. Floating Action Button (FAB)
             Positioned(
               right: 20,
               bottom: 20,
@@ -293,7 +302,119 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-/// 3. Filter Chips Horizontal Scroll Widget
+/// 3. Segmented Control Toggle Widget ("Local Isar" vs "Online API")
+class _LibraryModeSegmentedControl extends StatelessWidget {
+  final bool isOnline;
+  final ValueChanged<bool> onModeChanged;
+
+  const _LibraryModeSegmentedControl({
+    required this.isOnline,
+    required this.onModeChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onModeChanged(false),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  decoration: BoxDecoration(
+                    color: !isOnline
+                        ? (isDark ? const Color(0xFF0F172A) : Colors.white)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: !isOnline ? AppTheme.cardShadow : null,
+                  ),
+                  child: Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.phone_android_rounded,
+                          size: 15,
+                          color: !isOnline
+                              ? AppTheme.primaryColor
+                              : const Color(0xFF64748B),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Local Offline',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: !isOnline
+                                ? (isDark ? AppTheme.textLight : AppTheme.textDark)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onModeChanged(true),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  decoration: BoxDecoration(
+                    color: isOnline
+                        ? (isDark ? const Color(0xFF0F172A) : Colors.white)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: isOnline ? AppTheme.cardShadow : null,
+                  ),
+                  child: Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.cloud_rounded,
+                          size: 15,
+                          color: isOnline
+                              ? AppTheme.primaryColor
+                              : const Color(0xFF64748B),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Online API',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isOnline
+                                ? (isDark ? AppTheme.textLight : AppTheme.textDark)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 4. Filter Chips Horizontal Scroll Widget
 class _FilterChips extends StatelessWidget {
   final String selectedCategory;
   final ValueChanged<String> onCategorySelected;
@@ -309,9 +430,9 @@ class _FilterChips extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SizedBox(
-      height: 60,
+      height: 52,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         itemCount: categories.length,
@@ -325,7 +446,7 @@ class _FilterChips extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
                 color: isSelected
                     ? (isDark ? Colors.white : const Color(0xFF0F172A))
@@ -336,7 +457,7 @@ class _FilterChips extends StatelessWidget {
                 child: Text(
                   category,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected
                         ? (isDark ? const Color(0xFF0F172A) : Colors.white)
@@ -352,7 +473,7 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
-/// 4. Song List Item Widget with Cloud vs Device Badge Indicator
+/// 5. Song List Item Widget with Cloud vs Device Badge Indicator
 class _SongListItem extends StatelessWidget {
   final Song song;
   final VoidCallback onTap;
@@ -443,7 +564,7 @@ class _SongListItem extends StatelessWidget {
                             padding: EdgeInsets.zero,
                             icon: const Icon(
                               Icons.cloud_download_outlined,
-                              size: 18,
+                              size: 20,
                               color: AppTheme.primaryColor, // Blue for online API item
                             ),
                           ),
@@ -540,7 +661,7 @@ class _SongListItem extends StatelessWidget {
   }
 }
 
-/// 5. Floating Action Button Widget
+/// 6. Floating Action Button Widget
 class _AddSongFab extends StatelessWidget {
   final bool isOnlineSearch;
   final VoidCallback onPressed;
@@ -585,16 +706,18 @@ class _AddSongFab extends StatelessWidget {
   }
 }
 
-/// Empty State Widget
+/// Empty State Widget with Typography Polish & Action Button
 class _EmptySongListState extends StatelessWidget {
   final String query;
   final String category;
   final bool isOnlineSearch;
+  final VoidCallback onSwitchToOnline;
 
   const _EmptySongListState({
     required this.query,
     required this.category,
     required this.isOnlineSearch,
+    required this.onSwitchToOnline,
   });
 
   @override
@@ -612,7 +735,9 @@ class _EmptySongListState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              isOnlineSearch ? 'No Online Songs Found' : 'No Local Songs Found',
+              isOnlineSearch
+                  ? 'No Songs Found Online'
+                  : 'No Songs Found Locally',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -623,13 +748,23 @@ class _EmptySongListState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'No results for "$query" in "$category" category.',
+              !isOnlineSearch
+                  ? 'No local offline songs match "$query" in "$category". Try searching online!'
+                  : 'No online songs match "$query". Check your query or network.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 14,
                 color: AppTheme.textSlate,
               ),
             ),
+            if (!isOnlineSearch) ...[
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: onSwitchToOnline,
+                icon: const Icon(Icons.cloud_rounded),
+                label: const Text('Search Online API'),
+              ),
+            ],
           ],
         ),
       ),

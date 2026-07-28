@@ -2,19 +2,40 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/notifications/notification_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../auth/domain/providers/auth_provider.dart';
 import '../data/dummy_calendar_data.dart';
-import '../domain/providers/calendar_state_provider.dart';
+import '../domain/providers/assignment_state_provider.dart';
 
 class ServiceCalendarScreen extends ConsumerWidget {
   const ServiceCalendarScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final assignments = ref.watch(eventsForDateProvider);
+    final currentUser = ref.watch(authProvider);
+    final assignments = ref.watch(calendarAssignmentsProvider);
     final filledCount = assignments.where((a) => !a.isUnassigned).length;
 
     return Scaffold(
+      floatingActionButton: currentUser?.canCreateEvents == true
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Create Event clicked (Music Director Only)')),
+                );
+              },
+              backgroundColor: AppTheme.primaryColor,
+              icon: const Icon(Icons.add_rounded, color: Colors.white),
+              label: Text(
+                'Create Event',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: Column(
           children: [
@@ -124,29 +145,31 @@ class _CalendarHeader extends StatelessWidget {
             ),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
                 onPressed: onPreviousMonth,
                 icon: Icon(
                   Icons.chevron_left_rounded,
-                  color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
+                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
                   size: 28,
                 ),
               ),
-              Text(
-                monthYearLabel,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  monthYearLabel,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                  ),
                 ),
               ),
               IconButton(
                 onPressed: onNextMonth,
                 icon: Icon(
                   Icons.chevron_right_rounded,
-                  color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
+                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
                   size: 28,
                 ),
               ),
@@ -158,81 +181,85 @@ class _CalendarHeader extends StatelessWidget {
   }
 }
 
-/// 2. Horizontal Calendar Strip Widget (Consumes selectedDateProvider & calendarDaysProvider)
+/// 2. Horizontal Calendar Strip Widget
 class _HorizontalCalendarStrip extends ConsumerWidget {
   const _HorizontalCalendarStrip();
 
-  static const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final days = ref.watch(calendarDaysProvider);
-    final selectedDate = ref.watch(selectedDateProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final calendarDays = DummyCalendarData.calendarDays;
+    final selectedDate = DateTime(2026, 8, 2);
 
     return Container(
-      height: 80,
-      color: isDark ? const Color(0xFF0F172A) : Colors.white,
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      height: 84,
+      color: isDark ? AppTheme.backgroundColorDark : const Color(0xFFF8FAFC),
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        itemCount: days.length,
+        itemCount: calendarDays.length,
+        separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final date = days[index];
-          final isSelected = date.year == selectedDate.year &&
+          final date = calendarDays[index];
+          final isSelected = date.day == selectedDate.day &&
               date.month == selectedDate.month &&
-              date.day == selectedDate.day;
-          final dayName = _dayNames[date.weekday - 1];
+              date.year == selectedDate.year;
 
-          return GestureDetector(
-            onTap: () {
-              ref.read(selectedDateProvider.notifier).state = date;
-            },
-            child: Container(
-              width: 52,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+          final dayName = _getDayName(date.weekday);
+          final dayNum = date.day.toString();
+
+          return InkWell(
+            onTap: () {},
+            borderRadius: BorderRadius.circular(12),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 54,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppTheme.primaryColor
+                    : (isDark ? const Color(0xFF1E293B) : Colors.white),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isSelected
+                      ? AppTheme.primaryColor
+                      : (isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
+                  width: 1,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        const BoxShadow(
+                          color: Color.fromRGBO(19, 91, 236, 0.3),
+                          blurRadius: 8,
+                          offset: Offset(0, 4),
+                        )
+                      ]
+                    : AppTheme.cardShadow,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     dayName,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                       color: isSelected
-                          ? AppTheme.primaryColor
-                          : const Color(0xFF94A3B8),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppTheme.primaryColor : Colors.transparent,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${date.day}',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: isSelected
-                              ? Colors.white
-                              : (isDark ? AppTheme.textLight : const Color(0xFF0F172A)),
-                        ),
-                      ),
+                          ? Colors.white.withValues(alpha: 0.8)
+                          : AppTheme.textSlate,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Container(
-                    width: 4,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppTheme.primaryColor : Colors.transparent,
-                      shape: BoxShape.circle,
+                  Text(
+                    dayNum,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? AppTheme.textLight : AppTheme.textDark),
                     ),
                   ),
                 ],
@@ -242,6 +269,27 @@ class _HorizontalCalendarStrip extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  String _getDayName(int weekday) {
+    switch (weekday) {
+      case DateTime.monday:
+        return 'MON';
+      case DateTime.tuesday:
+        return 'TUE';
+      case DateTime.wednesday:
+        return 'WED';
+      case DateTime.thursday:
+        return 'THU';
+      case DateTime.friday:
+        return 'FRI';
+      case DateTime.saturday:
+        return 'SAT';
+      case DateTime.sunday:
+        return 'SUN';
+      default:
+        return '';
+    }
   }
 }
 
@@ -261,91 +309,97 @@ class _EventDetailsHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.cardColorDark : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: AppTheme.cardShadow,
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text(
-                title,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'UPCOMING SERVICE',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primaryColor,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    size: 16,
-                    color: Color(0xFF64748B),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    time,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 16,
-                    color: Color(0xFF64748B),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      location,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF64748B),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+              const Spacer(),
+              const Icon(
+                Icons.more_horiz_rounded,
+                color: Color(0xFF94A3B8),
               ),
             ],
           ),
-        ),
-        const SizedBox(width: 12),
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: const Color(0xFF135BEC).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: IconButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Event Settings clicked')),
-              );
-            },
-            icon: const Icon(
-              Icons.tune_rounded,
-              color: AppTheme.primaryColor,
-              size: 20,
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: isDark ? AppTheme.textLight : AppTheme.textDark,
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(
+                Icons.access_time_rounded,
+                size: 16,
+                color: Color(0xFF64748B),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                time,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textSlate,
+                ),
+              ),
+              const SizedBox(width: 16),
+              const Icon(
+                Icons.location_on_outlined,
+                size: 16,
+                color: Color(0xFF64748B),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                location,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textSlate,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// 4. Team Assignments List Widget
 class _TeamAssignmentsList extends StatelessWidget {
-  final List<DummyCalendarAssignment> assignments;
+  final List<RoleAssignment> assignments;
 
   const _TeamAssignmentsList({required this.assignments});
 
@@ -355,7 +409,7 @@ class _TeamAssignmentsList extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: assignments.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      separatorBuilder: (context, index) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         return _TeamAssignmentCard(assignment: assignments[index]);
       },
@@ -363,20 +417,22 @@ class _TeamAssignmentsList extends StatelessWidget {
   }
 }
 
-class _TeamAssignmentCard extends StatelessWidget {
-  final DummyCalendarAssignment assignment;
+class _TeamAssignmentCard extends ConsumerWidget {
+  final RoleAssignment assignment;
 
   const _TeamAssignmentCard({required this.assignment});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currentUser = ref.watch(authProvider);
 
-    final Color statusColor = assignment.status.toLowerCase() == 'confirmed'
+    // Dynamic colors: Green #22C55E for Confirmed, Blue #135BEC for Pending, Slate for Unassigned
+    final Color statusColor = assignment.isConfirmed
         ? const Color(0xFF22C55E)
-        : assignment.status.toLowerCase() == 'pending'
-            ? const Color(0xFF135BEC)
-            : const Color(0xFFCBD5E1);
+        : assignment.isUnassigned
+            ? const Color(0xFFCBD5E1)
+            : const Color(0xFF135BEC); // Blue Pending
 
     return Container(
       decoration: BoxDecoration(
@@ -384,7 +440,11 @@ class _TeamAssignmentCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         boxShadow: AppTheme.cardShadow,
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+          color: assignment.isConfirmed
+              ? const Color(0xFF22C55E).withValues(alpha: 0.4)
+              : assignment.isUnassigned
+                  ? (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))
+                  : const Color(0xFF135BEC).withValues(alpha: 0.4),
           width: 1,
         ),
       ),
@@ -435,51 +495,115 @@ class _TeamAssignmentCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 14),
                 child: assignment.isUnassigned
-                    ? Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF135BEC).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: InkWell(
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Assign ${assignment.role} clicked'),
-                              ),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
-                            child: Text(
-                              'Assign',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.primaryColor,
+                    ? (currentUser?.isMusicDirector == true
+                        ? Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF135BEC).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: InkWell(
+                              onTap: () {
+                                // Assign David Lee (Drummer) and trigger push notification simulation
+                                ref
+                                    .read(calendarAssignmentsProvider.notifier)
+                                    .assignUserToRole(
+                                      assignment.id,
+                                      'David Lee',
+                                      'user_std_03',
+                                    );
+                                ref
+                                    .read(notificationServiceProvider)
+                                    .simulateAssignmentNotification(
+                                      eventId: 'event_001',
+                                      eventTitle: 'Sunday Morning Service',
+                                      roleName: assignment.role,
+                                      userName: 'David Lee',
+                                    );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        'Assigned David Lee as ${assignment.role}! Simulated notification sent 🔔'),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 6),
+                                child: Text(
+                                  'Assign',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.primaryColor,
+                                  ),
+                                ),
                               ),
                             ),
+                          )
+                        : Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'Unassigned',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF64748B),
+                              ),
+                            ),
+                          ))
+                    : InkWell(
+                        onTap: assignment.isConfirmed
+                            ? null
+                            : () {
+                                // Transition from Blue Pending to Green Confirmed
+                                ref
+                                    .read(calendarAssignmentsProvider.notifier)
+                                    .confirmAssignment(assignment.id);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        'Confirmed assignment for ${assignment.role}!'),
+                                  ),
+                                );
+                              },
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: assignment.isConfirmed
+                                ? const Color(0xFFDCFCE7) // Green background
+                                : const Color(0xFFEFF6FF), // Blue background
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                        ),
-                      )
-                    : Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: assignment.status.toLowerCase() == 'confirmed'
-                              ? const Color(0xFFDCFCE7)
-                              : const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          assignment.status,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: assignment.status.toLowerCase() == 'confirmed'
-                                ? const Color(0xFF15803D)
-                                : const Color(0xFF1D4ED8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (assignment.isConfirmed) ...[
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 14,
+                                  color: Color(0xFF15803D),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Text(
+                                assignment.isConfirmed ? 'Confirmed' : 'Confirm?',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: assignment.isConfirmed
+                                      ? const Color(0xFF15803D)
+                                      : const Color(0xFF1D4ED8),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

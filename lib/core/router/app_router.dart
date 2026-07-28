@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/domain/providers/auth_provider.dart';
+import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/service_calendar/presentation/pages/calendar_page.dart';
 import '../../features/service_calendar/presentation/pages/event_detail_page.dart';
+import '../../features/setlists/presentation/setlist_builder_screen.dart';
 import '../../features/song_library/presentation/pages/song_detail_page.dart';
 import '../../features/song_library/presentation/pages/song_library_page.dart';
 import '../widgets/main_scaffold_with_nav_bar.dart';
@@ -19,15 +22,56 @@ final GlobalKey<NavigatorState> songsNavigatorKey = GlobalKey<NavigatorState>(de
 final GlobalKey<NavigatorState> calendarNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'calendar_nav');
 final GlobalKey<NavigatorState> profileNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'profile_nav');
 
+/// Listenable adapter that triggers GoRouter redirect evaluation when auth state changes
+class RouterNotifier extends ChangeNotifier {
+  final Ref _ref;
+
+  RouterNotifier(this._ref) {
+    _ref.listen(
+      authProvider,
+      (_, __) => notifyListeners(),
+    );
+  }
+}
+
+final routerNotifierProvider = Provider<RouterNotifier>((ref) {
+  return RouterNotifier(ref);
+});
+
 /// Global Router Provider configuration managed by Riverpod.
-/// Allowing other providers to listen to authentication or user status changes later for redirect guards.
+/// Enforces authentication route guarding and role-based redirects.
 final goRouterProvider = Provider<GoRouter>((ref) {
+  final notifier = ref.watch(routerNotifierProvider);
+
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/dashboard',
+    refreshListenable: notifier,
     debugLogDiagnostics: true,
+    redirect: (context, state) {
+      final user = ref.read(authProvider);
+      final loggingIn = state.matchedLocation == '/login';
+
+      // 1. Unauthenticated user trying to access private routes -> Redirect to /login
+      if (user == null && !loggingIn) {
+        return '/login';
+      }
+
+      // 2. Authenticated user trying to access /login -> Redirect to /dashboard
+      if (user != null && loggingIn) {
+        return '/dashboard';
+      }
+
+      return null;
+    },
     routes: [
-      // Persistent Bottom Navigation Bar Shell
+      // Authentication Login Route
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+
+      // Persistent Bottom Navigation Bar Shell (Protected Routes)
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return MainScaffoldWithNavBar(navigationShell: navigationShell);
@@ -54,7 +98,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                   // Fullscreen Song Detail Route using rootNavigatorKey
                   GoRoute(
                     path: ':songId',
-                    parentNavigatorKey: rootNavigatorKey, // Pushes on top of main bottom nav bar
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final songId = state.pathParameters['songId'] ?? '';
                       return SongDetailPage(songId: songId);
@@ -75,11 +119,21 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                   // Fullscreen Event Detail Route using rootNavigatorKey
                   GoRoute(
                     path: ':eventId',
-                    parentNavigatorKey: rootNavigatorKey, // Pushes on top of main bottom nav bar
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final eventId = state.pathParameters['eventId'] ?? '';
                       return EventDetailPage(eventId: eventId);
                     },
+                    routes: [
+                      GoRoute(
+                        path: 'setlist',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) {
+                          final eventId = state.pathParameters['eventId'] ?? '';
+                          return SetlistBuilderScreen(eventId: eventId);
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),
