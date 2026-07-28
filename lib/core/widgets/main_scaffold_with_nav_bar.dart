@@ -30,7 +30,7 @@ class MainScaffoldWithNavBar extends StatelessWidget {
           onDestinationSelected: (index) => _onItemTapped(context, index),
           elevation: 0,
           backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-          indicatorColor: theme.primaryColor.withOpacity(0.1),
+          indicatorColor: theme.primaryColor.withValues(alpha: 0.1),
           destinations: [
             NavigationDestination(
               icon: Icon(Icons.dashboard_outlined, color: theme.colorScheme.secondary),

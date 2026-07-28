@@ -1,0 +1,66 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:isar/isar.dart';
+import '../../../../core/database/isar_service.dart';
+import '../models/song_collection.dart';
+import '../dummy_song_data.dart';
+
+abstract class LocalSongDataSource {
+  Future<List<SongCollection>> getAllSongs();
+  Future<List<SongCollection>> searchSongs(String query, String category);
+  Future<void> addSong(SongCollection song);
+  Future<void> seedDummyData();
+}
+
+class LocalSongDataSourceImpl implements LocalSongDataSource {
+  final Isar isar;
+
+  LocalSongDataSourceImpl(this.isar);
+
+  @override
+  Future<List<SongCollection>> getAllSongs() async {
+    return await isar.songCollections.where().findAll();
+  }
+
+  @override
+  Future<List<SongCollection>> searchSongs(String query, String category) async {
+    final cleanQuery = query.trim().toLowerCase();
+    final allSongs = await getAllSongs();
+
+    return allSongs.where((song) {
+      final matchesQuery = cleanQuery.isEmpty ||
+          song.title.toLowerCase().contains(cleanQuery) ||
+          song.artist.toLowerCase().contains(cleanQuery) ||
+          song.themes.any((theme) => theme.toLowerCase().contains(cleanQuery));
+
+      final matchesCategory =
+          category == 'All' || song.themes.contains(category);
+
+      return matchesQuery && matchesCategory;
+    }).toList();
+  }
+
+  @override
+  Future<void> addSong(SongCollection song) async {
+    await isar.writeTxn(() async {
+      await isar.songCollections.put(song);
+    });
+  }
+
+  @override
+  Future<void> seedDummyData() async {
+    final count = await isar.songCollections.count();
+    if (count == 0) {
+      await isar.writeTxn(() async {
+        final collections = DummySongData.songList
+            .map((song) => SongCollection.fromDomain(song))
+            .toList();
+        await isar.songCollections.putAll(collections);
+      });
+    }
+  }
+}
+
+final localSongDataSourceProvider = Provider<LocalSongDataSource>((ref) {
+  final isar = ref.watch(isarProvider);
+  return LocalSongDataSourceImpl(isar);
+});

@@ -66,7 +66,7 @@ class ProfilePage extends StatelessWidget {
           fontWeight: FontWeight.bold,
         ),
       ),
-      backgroundColor: isPrimary ? theme.primaryColor : theme.primaryColor.withOpacity(0.1),
+      backgroundColor: isPrimary ? theme.primaryColor : theme.primaryColor.withValues(alpha: 0.1),
       side: BorderSide.none,
       shape: const StadiumBorder(),
     );

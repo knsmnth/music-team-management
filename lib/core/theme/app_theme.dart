@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -18,13 +17,13 @@ class AppTheme {
   static const Color cardColorDark = Color(0xFF1E293B); // Slate 800
 
   // Glassmorphic Backdrop filter overlay background
-  static final Color glassBackgroundColorLight = Colors.white.withOpacity(0.9);
-  static final Color glassBackgroundColorDark = const Color(0xFF0F172A).withOpacity(0.8);
+  static final Color glassBackgroundColorLight = Colors.white.withValues(alpha: 0.9);
+  static final Color glassBackgroundColorDark = const Color(0xFF0F172A).withValues(alpha: 0.8);
 
   /// Custom Card Shadow matching CSS: box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05)
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
-          color: const Color(0xFF000000).withOpacity(0.05),
+          color: const Color(0xFF000000).withValues(alpha: 0.05),
           offset: const Offset(0, 1),
           blurRadius: 2,
           spreadRadius: 0,
@@ -46,21 +45,12 @@ class AppTheme {
   }
 
   /// Glassmorphic Blur Decoration (BackdropFilter blur effect)
-  /// Use this in a stack with BackdropFilter:
-  /// ```dart
-  /// ClipRRect(
-  ///   child: BackdropFilter(
-  ///     filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-  ///     child: Container(decoration: AppTheme.glassDecoration(context)),
-  ///   ),
-  /// )
-  /// ```
   static BoxDecoration glassDecoration(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
       color: isDark ? glassBackgroundColorDark : glassBackgroundColorLight,
       border: Border.all(
-        color: isDark ? const Color(0xFF334155).withOpacity(0.5) : const Color(0xFFE2E8F0).withOpacity(0.5),
+        color: isDark ? const Color(0xFF334155).withValues(alpha: 0.5) : const Color(0xFFE2E8F0).withValues(alpha: 0.5),
         width: 1,
       ),
     );
@@ -79,12 +69,10 @@ class AppTheme {
         primary: primaryColor,
         secondary: textSlate,
         surface: cardColorLight,
-        background: backgroundColorLight,
         error: Color(0xFFEF4444),
         onPrimary: Colors.white,
         onSecondary: textDark,
         onSurface: textDark,
-        onBackground: textDark,
       ),
 
       // Typography
@@ -116,7 +104,7 @@ class AppTheme {
             fontWeight: FontWeight.bold,
             fontSize: 15,
           ),
-          shape: const StadiumBorder(), // borderRadius: 9999px
+          shape: const StadiumBorder(),
         ),
       ),
       
@@ -129,7 +117,7 @@ class AppTheme {
             fontWeight: FontWeight.bold,
             fontSize: 15,
           ),
-          shape: const StadiumBorder(), // borderRadius: 9999px
+          shape: const StadiumBorder(),
         ),
       ),
 
@@ -172,12 +160,10 @@ class AppTheme {
         primary: primaryColor,
         secondary: textSlate,
         surface: cardColorDark,
-        background: backgroundColorDark,
         error: Color(0xFFF87171),
         onPrimary: Colors.white,
         onSecondary: textLight,
         onSurface: textLight,
-        onBackground: textLight,
       ),
 
       // Typography
@@ -209,7 +195,7 @@ class AppTheme {
             fontWeight: FontWeight.bold,
             fontSize: 15,
           ),
-          shape: const StadiumBorder(), // borderRadius: 9999px
+          shape: const StadiumBorder(),
         ),
       ),
       
@@ -222,7 +208,7 @@ class AppTheme {
             fontWeight: FontWeight.bold,
             fontSize: 15,
           ),
-          shape: const StadiumBorder(), // borderRadius: 9999px
+          shape: const StadiumBorder(),
         ),
       ),
 

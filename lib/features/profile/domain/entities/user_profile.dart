@@ -39,6 +39,7 @@ class UserProfile {
   /// Convenience getter for Music Director permissions.
   bool get canCreateEvents => isMusicDirector;
   bool get canAssignRoles => isMusicDirector;
+  bool get canAddSongs => isMusicDirector || isWorshipLeader;
 
   UserProfile copyWith({
     String? id,

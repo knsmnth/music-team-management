@@ -10,6 +10,7 @@ class SongModel extends Song {
     required super.themes,
     super.youtubeUrl,
     super.pdfUrl,
+    super.thumbnailUrl,
     required super.updatedAt,
   });
 
@@ -24,6 +25,7 @@ class SongModel extends Song {
       themes: (json['themes'] as List<dynamic>?)?.map((e) => e as String).toSet() ?? {},
       youtubeUrl: json['youtubeUrl'] as String?,
       pdfUrl: json['pdfUrl'] as String?,
+      thumbnailUrl: json['thumbnailUrl'] as String?,
       updatedAt: json['updatedAt'] != null
           ? DateTime.parse(json['updatedAt'] as String)
           : DateTime.now(),
@@ -41,6 +43,7 @@ class SongModel extends Song {
       'themes': themes.toList(),
       'youtubeUrl': youtubeUrl,
       'pdfUrl': pdfUrl,
+      'thumbnailUrl': thumbnailUrl,
       'updatedAt': updatedAt.toIso8601String(),
     };
   }
@@ -56,6 +59,7 @@ class SongModel extends Song {
       themes: entity.themes,
       youtubeUrl: entity.youtubeUrl,
       pdfUrl: entity.pdfUrl,
+      thumbnailUrl: entity.thumbnailUrl,
       updatedAt: entity.updatedAt,
     );
   }

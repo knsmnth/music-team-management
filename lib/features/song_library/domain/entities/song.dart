@@ -10,7 +10,9 @@ class Song {
   final Set<String> themes; // e.g., 'Worship', 'Praise', 'Grace'
   final String? youtubeUrl;
   final String? pdfUrl;
+  final String? thumbnailUrl;
   final DateTime updatedAt;
+  final bool isLocal;
 
   const Song({
     required this.id,
@@ -21,8 +23,12 @@ class Song {
     required this.themes,
     this.youtubeUrl,
     this.pdfUrl,
+    this.thumbnailUrl,
     required this.updatedAt,
+    this.isLocal = true,
   });
+
+  bool get hasChords => lyricsWithChords.trim().isNotEmpty;
 
   Song copyWith({
     String? id,
@@ -33,7 +39,9 @@ class Song {
     Set<String>? themes,
     String? youtubeUrl,
     String? pdfUrl,
+    String? thumbnailUrl,
     DateTime? updatedAt,
+    bool? isLocal,
   }) {
     return Song(
       id: id ?? this.id,
@@ -44,7 +52,9 @@ class Song {
       themes: themes ?? this.themes,
       youtubeUrl: youtubeUrl ?? this.youtubeUrl,
       pdfUrl: pdfUrl ?? this.pdfUrl,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       updatedAt: updatedAt ?? this.updatedAt,
+      isLocal: isLocal ?? this.isLocal,
     );
   }
 
@@ -61,7 +71,9 @@ class Song {
           setEquals(themes, other.themes) &&
           youtubeUrl == other.youtubeUrl &&
           pdfUrl == other.pdfUrl &&
-          updatedAt == other.updatedAt;
+          thumbnailUrl == other.thumbnailUrl &&
+          updatedAt == other.updatedAt &&
+          isLocal == other.isLocal;
 
   @override
   int get hashCode =>
@@ -73,10 +85,12 @@ class Song {
       themes.hashCode ^
       youtubeUrl.hashCode ^
       pdfUrl.hashCode ^
-      updatedAt.hashCode;
+      thumbnailUrl.hashCode ^
+      updatedAt.hashCode ^
+      isLocal.hashCode;
 
   @override
   String toString() {
-    return 'Song(id: $id, title: $title, artist: $artist, defaultKey: $defaultKey, themes: $themes, youtubeUrl: $youtubeUrl, pdfUrl: $pdfUrl, updatedAt: $updatedAt)';
+    return 'Song(id: $id, title: $title, artist: $artist, defaultKey: $defaultKey, themes: $themes, isLocal: $isLocal)';
   }
 }

@@ -1,8 +1,6 @@
 import '../../../profile/data/models/user_profile_model.dart';
 import '../../../profile/domain/entities/team_role.dart';
-import '../../../profile/domain/entities/user_profile.dart';
 import '../../../song_library/data/models/song_model.dart';
-import '../../../song_library/domain/entities/song.dart';
 import '../../domain/entities/event.dart';
 
 class EventModel extends Event {
