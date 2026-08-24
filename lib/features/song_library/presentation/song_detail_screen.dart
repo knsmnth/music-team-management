@@ -4,25 +4,132 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../auth/domain/providers/auth_provider.dart';
-import '../data/dummy_song_data.dart';
+import '../data/repositories/song_repository_impl.dart';
 import '../domain/entities/song.dart';
+import '../domain/providers/song_library_providers.dart';
 import '../domain/providers/transposer_provider.dart';
+import '../domain/services/chord_transposer.dart';
+import 'widgets/chord_pro_view.dart';
 
 class SongDetailScreen extends ConsumerWidget {
   final String songId;
+  final Song? initialSong;
 
-  const SongDetailScreen({super.key, required this.songId});
+  const SongDetailScreen({
+    super.key,
+    required this.songId,
+    this.initialSong,
+  });
+
+  Future<void> _confirmDeleteSong(BuildContext context, WidgetRef ref, Song song) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 24),
+            const SizedBox(width: 8),
+            Text(
+              'Remove from Library',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to remove "${song.title}" from your saved song library?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.plusJakartaSans(
+                color: const Color(0xFF64748B),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: Text(
+              'Remove',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final repo = ref.read(songRepositoryProvider);
+      await repo.removeSongFromLibraryBySong(song);
+      ref.read(libraryRefreshTriggerProvider.notifier).state++;
+      if (context.mounted) {
+        context.pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.delete_sweep_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Removed "${song.title}" from Song Library.',
+                    style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFF334155),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider);
+    final songAsync = ref.watch(songByIdProvider(songId));
+    final song = songAsync.value ?? initialSong;
 
-    // Find song from dummy data by id or fallback to default
-    final song = DummySongData.songList.firstWhere(
-      (s) => s.id == songId,
-      orElse: () => DummySongData.songList.first,
-    );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (song == null) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Song Details'),
+        ),
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    final transposeOffset = ref.watch(songTransposeOffsetProvider(song.id));
+    final isSavedAsync = ref.watch(isSongSavedProvider(song));
+    final isSavedInLibrary = song.isLocal || (isSavedAsync.value ?? false);
+
+    final currentKey = ChordTransposer.transposeKey(song.originalKey, transposeOffset);
 
     return Scaffold(
       body: SafeArea(
@@ -31,30 +138,82 @@ class SongDetailScreen extends ConsumerWidget {
             SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 40),
+                padding: const EdgeInsets.only(bottom: 120),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 100),
+                    const SizedBox(height: 76),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 2. Video Player Widget
-                          _VideoPlayerWidget(song: song),
-                          const SizedBox(height: 20),
-                          // 3. Song Info Section
-                          _SongInfoSection(song: song),
-                          const SizedBox(height: 20),
-                          // 4. Transposer Section (Reactive via Riverpod)
-                          _TransposerWidget(song: song),
+                          // 1. Song Metadata Header
+                          _SongInfoSection(
+                            song: song,
+                            currentKey: currentKey,
+                            transposeOffset: transposeOffset,
+                          ),
+                          const SizedBox(height: 16),
+
+                          // 2. Transposer Bar (Interactive Reactive Widget)
+                          _TransposerWidget(
+                            song: song,
+                            currentKey: currentKey,
+                            transposeOffset: transposeOffset,
+                          ),
                           const SizedBox(height: 24),
-                          // 5. Team Roles Section
-                          const _TeamRolesSection(),
-                          const SizedBox(height: 24),
-                          // 6. Quick Actions Grid
-                          const _QuickActionsGrid(),
+
+                          // 3. Lyrics & Chords Section Title
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Lyrics & Chords (ChordPro)',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
+                                ),
+                              ),
+                              if (transposeOffset != 0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primaryColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${transposeOffset > 0 ? "+$transposeOffset" : transposeOffset} semitones',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.primaryColor,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // 4. ChordPro Interactive Viewer
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: ChordProView(
+                              content: song.content,
+                              originalKey: song.originalKey,
+                              transposeOffset: transposeOffset,
+                              fontSize: 15,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -63,31 +222,61 @@ class SongDetailScreen extends ConsumerWidget {
               ),
             ),
 
-            // 1. Glassmorphic Header & Overlapping FAB (Only for Music Directors & Worship Leaders)
+            // Top Header Bar with Back, Edit, and optional Delete action
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.bottomCenter,
-                children: [
-                  _SongDetailHeader(title: song.title),
-                  if (user?.canAddSongs == true)
-                    Positioned(
-                      bottom: -22,
-                      child: _AddToSetlistFab(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('${song.title} added to setlist!'),
-                              duration: const Duration(seconds: 2),
+              child: _SongDetailHeader(
+                title: song.title,
+                onEdit: () {
+                  context.push('/songs/${song.id}/edit', extra: song);
+                },
+                onDelete: isSavedInLibrary ? () => _confirmDeleteSong(context, ref, song) : null,
+              ),
+            ),
+
+            // Bottom Sticky Action Bar: "Add to Song Library" or "In Library / Remove"
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: _BottomActionBar(
+                isSaved: isSavedInLibrary,
+                onAddToLibrary: () async {
+                  final repository = ref.read(songRepositoryProvider);
+                  // Save with current transpose offset if applied
+                  final songToSave = song.copyWith(
+                    transposeOffset: transposeOffset,
+                    isLocal: true,
+                  );
+                  await repository.addSongToLibrary(songToSave);
+                  ref.read(libraryRefreshTriggerProvider.notifier).state++;
+
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Row(
+                          children: [
+                            const Icon(Icons.check_circle_rounded, color: Colors.white),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Saved "${song.title}" to your Song Library!',
+                                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+                              ),
                             ),
-                          );
-                        },
+                          ],
+                        ),
+                        backgroundColor: const Color(0xFF10B981),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        duration: const Duration(seconds: 2),
                       ),
-                    ),
-                ],
+                    );
+                  }
+                },
+                onDeleteFromLibrary: () => _confirmDeleteSong(context, ref, song),
               ),
             ),
           ],
@@ -100,8 +289,14 @@ class SongDetailScreen extends ConsumerWidget {
 /// 1. Glassmorphic Header Component
 class _SongDetailHeader extends StatelessWidget {
   final String title;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
-  const _SongDetailHeader({required this.title});
+  const _SongDetailHeader({
+    required this.title,
+    this.onEdit,
+    this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +306,7 @@ class _SongDetailHeader extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: Container(
-          height: 72,
+          height: 64,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: isDark
@@ -149,7 +344,26 @@ class _SongDetailHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 48),
+              if (onEdit != null)
+                IconButton(
+                  onPressed: onEdit,
+                  tooltip: 'Edit Song',
+                  icon: Icon(
+                    Icons.edit_note_rounded,
+                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    size: 24,
+                  ),
+                ),
+              if (onDelete != null)
+                IconButton(
+                  onPressed: onDelete,
+                  tooltip: 'Remove from Library',
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 22,
+                  ),
+                ),
             ],
           ),
         ),
@@ -158,124 +372,17 @@ class _SongDetailHeader extends StatelessWidget {
   }
 }
 
-/// Pill-shaped FAB overlapping bottom of header
-class _AddToSetlistFab extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _AddToSetlistFab({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.primaryColor,
-        borderRadius: BorderRadius.circular(9999),
-        boxShadow: const [
-          BoxShadow(
-            color: Color.fromRGBO(19, 91, 236, 0.3),
-            offset: Offset(0, 20),
-            blurRadius: 25,
-            spreadRadius: -5,
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(9999),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.add_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Add to Setlist',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 2. Video Player Widget
-class _VideoPlayerWidget extends StatelessWidget {
-  final Song song;
-
-  const _VideoPlayerWidget({required this.song});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 200,
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(12),
-        image: song.thumbnailUrl != null
-            ? DecorationImage(
-                image: NetworkImage(song.thumbnailUrl!),
-                fit: BoxFit.cover,
-                colorFilter: ColorFilter.mode(
-                  Colors.black.withValues(alpha: 0.4),
-                  BlendMode.darken,
-                ),
-              )
-            : null,
-      ),
-      child: Center(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(32),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-            child: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: const Color(0xFF135BEC).withValues(alpha: 0.9),
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Playing preview for "${song.title}"'),
-                    ),
-                  );
-                },
-                icon: const Icon(
-                  Icons.play_arrow_rounded,
-                  color: Colors.white,
-                  size: 36,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 3. Song Info Section
+/// 2. Song Info Section with Title, Artist, Genre & BPM
 class _SongInfoSection extends StatelessWidget {
   final Song song;
+  final String currentKey;
+  final int transposeOffset;
 
-  const _SongInfoSection({required this.song});
+  const _SongInfoSection({
+    required this.song,
+    required this.currentKey,
+    required this.transposeOffset,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -296,8 +403,8 @@ class _SongInfoSection extends StatelessWidget {
         Text(
           song.artist,
           style: GoogleFonts.plusJakartaSans(
-            fontSize: 14,
-            fontWeight: FontWeight.normal,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
             color: const Color(0xFF64748B),
           ),
         ),
@@ -306,10 +413,29 @@ class _SongInfoSection extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _MetaPill(label: 'Key: ${song.defaultKey}'),
-            const _MetaPill(label: '72 BPM'),
-            const _MetaPill(label: '4/4 Time'),
-            ...song.themes.map((theme) => _MetaPill(label: theme)),
+            _MetaPill(
+              label: 'Original Key: ${song.originalKey}',
+              color: AppTheme.primaryColor,
+            ),
+            if (song.genre != null && song.genre!.isNotEmpty)
+              _MetaPill(
+                label: song.genre!,
+                color: const Color(0xFF8B5CF6),
+              ),
+            if (song.bpm != null)
+              _MetaPill(
+                label: '${song.bpm} BPM',
+                color: const Color(0xFFF59E0B),
+              ),
+            _MetaPill(
+              label: '${song.timeSignature} Time',
+              color: const Color(0xFF10B981),
+            ),
+            if (song.ccliNumber != null && song.ccliNumber!.isNotEmpty)
+              _MetaPill(
+                label: 'CCLI #${song.ccliNumber}',
+                color: const Color(0xFF64748B),
+              ),
           ],
         ),
       ],
@@ -319,62 +445,73 @@ class _SongInfoSection extends StatelessWidget {
 
 class _MetaPill extends StatelessWidget {
   final String label;
+  final Color color;
 
-  const _MetaPill({required this.label});
+  const _MetaPill({
+    required this.label,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        color: color.withValues(alpha: isDark ? 0.18 : 0.1),
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.4 : 0.25),
+        ),
       ),
       child: Text(
         label,
         style: GoogleFonts.plusJakartaSans(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: isDark ? AppTheme.textLight : const Color(0xFF334155),
+          color: isDark ? color.withValues(alpha: 0.9) : color,
         ),
       ),
     );
   }
 }
 
-/// 4. Transposer Section (Consumes TransposerNotifier via Riverpod)
+/// 3. Transposer Control Widget
 class _TransposerWidget extends ConsumerWidget {
   final Song song;
+  final String currentKey;
+  final int transposeOffset;
 
-  const _TransposerWidget({required this.song});
+  const _TransposerWidget({
+    required this.song,
+    required this.currentKey,
+    required this.transposeOffset,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final currentTransposedKey = ref.watch(transposerProvider(song.defaultKey));
-    final transposerNotifier = ref.read(transposerProvider(song.defaultKey).notifier);
+    final notifier = ref.read(songTransposeOffsetProvider(song.id).notifier);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          width: 1,
         ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Left side: Original Key info
+          // Left: Key details
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Original Key',
+                'Key Transposer',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -383,41 +520,52 @@ class _TransposerWidget extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Original: ${song.defaultKey}',
+                transposeOffset == 0
+                    ? 'Original: ${song.originalKey}'
+                    : 'Shift: ${transposeOffset > 0 ? "+$transposeOffset" : transposeOffset} semitone(s)',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 12,
-                  fontWeight: FontWeight.normal,
                   color: const Color(0xFF64748B),
                 ),
               ),
             ],
           ),
-          // Right side: Transposer controls (- [Key] +)
+          // Right: - [Key] + controls
           Row(
             children: [
               _TransposerSquareButton(
                 icon: Icons.remove_rounded,
-                onTap: () => transposerNotifier.transposeDown(),
+                onTap: () => notifier.transposeDown(),
                 isDark: isDark,
               ),
               Container(
-                constraints: const BoxConstraints(minWidth: 60),
+                constraints: const BoxConstraints(minWidth: 54),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  currentTransposedKey,
+                  currentKey,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
+                    color: AppTheme.primaryColor,
                   ),
                 ),
               ),
               _TransposerSquareButton(
                 icon: Icons.add_rounded,
-                onTap: () => transposerNotifier.transposeUp(),
+                onTap: () => notifier.transposeUp(),
                 isDark: isDark,
               ),
+              if (transposeOffset != 0) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  tooltip: 'Reset Key',
+                  onPressed: () => notifier.reset(),
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(6),
+                ),
+              ],
             ],
           ),
         ],
@@ -449,13 +597,12 @@ class _TransposerSquareButton extends StatelessWidget {
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0),
-            width: 1,
+            color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
           ),
         ),
         child: Icon(
           icon,
-          size: 18,
+          size: 20,
           color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
         ),
       ),
@@ -463,180 +610,118 @@ class _TransposerSquareButton extends StatelessWidget {
   }
 }
 
-/// 5. Team Roles Section
-class _TeamRolesSection extends StatelessWidget {
-  const _TeamRolesSection();
+/// 4. Sticky Bottom Action Bar with "Add to Song Library" & "Remove from Library"
+class _BottomActionBar extends StatelessWidget {
+  final bool isSaved;
+  final VoidCallback onAddToLibrary;
+  final VoidCallback onDeleteFromLibrary;
 
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final assignedMembers = [
-      {
-        'name': 'Alex Morgan',
-        'role': 'Worship Leader / Acoustic',
-        'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300'
-      },
-      {
-        'name': 'David Chen',
-        'role': 'Electric Guitarist',
-        'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300'
-      },
-      {
-        'name': 'Sarah Jenkins',
-        'role': 'Keyboardist',
-        'avatar': 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=300'
-      },
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Team Roles',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
-          ),
-        ),
-        const SizedBox(height: 12),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: assignedMembers.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final member = assignedMembers[index];
-            return Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
-                  backgroundImage: NetworkImage(member['avatar']!),
-                ),
-                const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      member['name']!,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      member['role']!,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.normal,
-                        color: const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// 6. Quick Actions Grid
-class _QuickActionsGrid extends StatelessWidget {
-  const _QuickActionsGrid();
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Row(
-      children: [
-        Expanded(
-          child: _QuickActionButton(
-            label: 'View Chords',
-            icon: Icons.music_note_rounded,
-            isDark: isDark,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Opening Chords Viewer...')),
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _QuickActionButton(
-            label: 'Download PDF',
-            icon: Icons.picture_as_pdf_rounded,
-            isDark: isDark,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Downloading PDF Chart...')),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _QuickActionButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  const _QuickActionButton({
-    required this.label,
-    required this.icon,
-    required this.isDark,
-    required this.onTap,
+  const _BottomActionBar({
+    required this.isSaved,
+    required this.onAddToLibrary,
+    required this.onDeleteFromLibrary,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return ClipRRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-              width: 1,
+            color: isDark
+                ? const Color(0xFF0F172A).withValues(alpha: 0.95)
+                : Colors.white.withValues(alpha: 0.95),
+            border: Border(
+              top: BorderSide(
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFE2E8F0),
+              ),
             ),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: AppTheme.primaryColor,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? AppTheme.textLight : const Color(0xFF334155),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              Expanded(
+                child: isSaved
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Color(0xFF10B981),
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'In Your Song Library',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF10B981),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          IconButton(
+                            onPressed: onDeleteFromLibrary,
+                            tooltip: 'Remove from Library',
+                            style: IconButton.styleFrom(
+                              backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: const Color(0xFFEF4444).withValues(alpha: 0.3),
+                                ),
+                              ),
+                              minimumSize: const Size(48, 48),
+                            ),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: Color(0xFFEF4444),
+                              size: 22,
+                            ),
+                          ),
+                        ],
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: onAddToLibrary,
+                        icon: const Icon(Icons.bookmark_add_rounded, size: 20),
+                        label: Text(
+                          'Add to Song Library',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryColor,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                      ),
               ),
             ],
           ),

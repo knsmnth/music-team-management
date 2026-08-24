@@ -8,6 +8,8 @@ abstract class LocalSongDataSource {
   Future<List<SongCollection>> getAllSongs();
   Future<List<SongCollection>> searchSongs(String query, String category);
   Future<void> addSong(SongCollection song);
+  Future<void> deleteSong(String id);
+  Future<void> deleteSongByTitleAndArtist(String title, String artist);
   Future<void> seedDummyData();
 }
 
@@ -30,10 +32,10 @@ class LocalSongDataSourceImpl implements LocalSongDataSource {
       final matchesQuery = cleanQuery.isEmpty ||
           song.title.toLowerCase().contains(cleanQuery) ||
           song.artist.toLowerCase().contains(cleanQuery) ||
-          song.themes.any((theme) => theme.toLowerCase().contains(cleanQuery));
+          (song.genre != null && song.genre!.toLowerCase().contains(cleanQuery));
 
       final matchesCategory =
-          category == 'All' || song.themes.contains(category);
+          category == 'All' || (song.genre != null && song.genre!.toLowerCase() == category.toLowerCase());
 
       return matchesQuery && matchesCategory;
     }).toList();
@@ -43,6 +45,35 @@ class LocalSongDataSourceImpl implements LocalSongDataSource {
   Future<void> addSong(SongCollection song) async {
     await isar.writeTxn(() async {
       await isar.songCollections.put(song);
+    });
+  }
+
+  @override
+  Future<void> deleteSong(String id) async {
+    await isar.writeTxn(() async {
+      final parsedId = int.tryParse(id);
+      if (parsedId != null) {
+        await isar.songCollections.delete(parsedId);
+      }
+      final matching = await isar.songCollections.filter().remoteIdEqualTo(id).findAll();
+      for (final s in matching) {
+        await isar.songCollections.delete(s.isarId);
+      }
+    });
+  }
+
+  @override
+  Future<void> deleteSongByTitleAndArtist(String title, String artist) async {
+    await isar.writeTxn(() async {
+      final matching = await isar.songCollections
+          .filter()
+          .titleEqualTo(title, caseSensitive: false)
+          .and()
+          .artistEqualTo(artist, caseSensitive: false)
+          .findAll();
+      for (final s in matching) {
+        await isar.songCollections.delete(s.isarId);
+      }
     });
   }
 

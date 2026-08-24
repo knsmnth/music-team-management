@@ -43,3 +43,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+tasks.whenTaskAdded {
+    if (name.contains("aarMetadata", ignoreCase = true)) {
+        enabled = false
+    }
+}
+

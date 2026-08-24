@@ -31,4 +31,14 @@ enum TeamRole {
 
   /// Check if this role is a singer or a subset of it (like Worship Leader)
   bool get isSingerSubset => this == TeamRole.singer || this == TeamRole.worshipLeader;
+
+  /// Helper to safely parse string to TeamRole enum
+  static TeamRole? fromString(String roleName) {
+    for (final role in TeamRole.values) {
+      if (role.name.toLowerCase() == roleName.toLowerCase()) {
+        return role;
+      }
+    }
+    return null;
+  }
 }

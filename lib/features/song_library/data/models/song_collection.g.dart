@@ -22,53 +22,96 @@ const SongCollectionSchema = CollectionSchema(
       name: r'artist',
       type: IsarType.string,
     ),
-    r'chords': PropertySchema(
+    r'bpm': PropertySchema(
       id: 1,
-      name: r'chords',
-      type: IsarType.string,
+      name: r'bpm',
+      type: IsarType.long,
     ),
-    r'defaultKey': PropertySchema(
+    r'ccliNumber': PropertySchema(
       id: 2,
-      name: r'defaultKey',
+      name: r'ccliNumber',
       type: IsarType.string,
     ),
-    r'hasChords': PropertySchema(
+    r'content': PropertySchema(
       id: 3,
-      name: r'hasChords',
-      type: IsarType.bool,
-    ),
-    r'lyrics': PropertySchema(
-      id: 4,
-      name: r'lyrics',
+      name: r'content',
       type: IsarType.string,
     ),
-    r'themes': PropertySchema(
+    r'createdAt': PropertySchema(
+      id: 4,
+      name: r'createdAt',
+      type: IsarType.dateTime,
+    ),
+    r'genre': PropertySchema(
       id: 5,
-      name: r'themes',
-      type: IsarType.stringList,
+      name: r'genre',
+      type: IsarType.string,
+    ),
+    r'originalKey': PropertySchema(
+      id: 6,
+      name: r'originalKey',
+      type: IsarType.string,
+    ),
+    r'pdfUrl': PropertySchema(
+      id: 7,
+      name: r'pdfUrl',
+      type: IsarType.string,
+    ),
+    r'remoteId': PropertySchema(
+      id: 8,
+      name: r'remoteId',
+      type: IsarType.string,
     ),
     r'thumbnailUrl': PropertySchema(
-      id: 6,
+      id: 9,
       name: r'thumbnailUrl',
       type: IsarType.string,
     ),
+    r'timeSignature': PropertySchema(
+      id: 10,
+      name: r'timeSignature',
+      type: IsarType.string,
+    ),
     r'title': PropertySchema(
-      id: 7,
+      id: 11,
       name: r'title',
       type: IsarType.string,
     ),
+    r'transposeOffset': PropertySchema(
+      id: 12,
+      name: r'transposeOffset',
+      type: IsarType.long,
+    ),
     r'updatedAt': PropertySchema(
-      id: 8,
+      id: 13,
       name: r'updatedAt',
       type: IsarType.dateTime,
+    ),
+    r'youtubeUrl': PropertySchema(
+      id: 14,
+      name: r'youtubeUrl',
+      type: IsarType.string,
     )
   },
   estimateSize: _songCollectionEstimateSize,
   serialize: _songCollectionSerialize,
   deserialize: _songCollectionDeserialize,
   deserializeProp: _songCollectionDeserializeProp,
-  idName: r'id',
+  idName: r'isarId',
   indexes: {
+    r'remoteId': IndexSchema(
+      id: 6301175856541681032,
+      name: r'remoteId',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'remoteId',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    ),
     r'title': IndexSchema(
       id: -7636685945352118059,
       name: r'title',
@@ -112,32 +155,40 @@ int _songCollectionEstimateSize(
   var bytesCount = offsets.last;
   bytesCount += 3 + object.artist.length * 3;
   {
-    final value = object.chords;
+    final value = object.ccliNumber;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
     }
   }
-  bytesCount += 3 + object.defaultKey.length * 3;
+  bytesCount += 3 + object.content.length * 3;
   {
-    final value = object.lyrics;
+    final value = object.genre;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
     }
   }
-  bytesCount += 3 + object.themes.length * 3;
+  bytesCount += 3 + object.originalKey.length * 3;
   {
-    for (var i = 0; i < object.themes.length; i++) {
-      final value = object.themes[i];
-      bytesCount += value.length * 3;
+    final value = object.pdfUrl;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
     }
   }
+  bytesCount += 3 + object.remoteId.length * 3;
   {
     final value = object.thumbnailUrl;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
     }
   }
+  bytesCount += 3 + object.timeSignature.length * 3;
   bytesCount += 3 + object.title.length * 3;
+  {
+    final value = object.youtubeUrl;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -148,14 +199,20 @@ void _songCollectionSerialize(
   Map<Type, List<int>> allOffsets,
 ) {
   writer.writeString(offsets[0], object.artist);
-  writer.writeString(offsets[1], object.chords);
-  writer.writeString(offsets[2], object.defaultKey);
-  writer.writeBool(offsets[3], object.hasChords);
-  writer.writeString(offsets[4], object.lyrics);
-  writer.writeStringList(offsets[5], object.themes);
-  writer.writeString(offsets[6], object.thumbnailUrl);
-  writer.writeString(offsets[7], object.title);
-  writer.writeDateTime(offsets[8], object.updatedAt);
+  writer.writeLong(offsets[1], object.bpm);
+  writer.writeString(offsets[2], object.ccliNumber);
+  writer.writeString(offsets[3], object.content);
+  writer.writeDateTime(offsets[4], object.createdAt);
+  writer.writeString(offsets[5], object.genre);
+  writer.writeString(offsets[6], object.originalKey);
+  writer.writeString(offsets[7], object.pdfUrl);
+  writer.writeString(offsets[8], object.remoteId);
+  writer.writeString(offsets[9], object.thumbnailUrl);
+  writer.writeString(offsets[10], object.timeSignature);
+  writer.writeString(offsets[11], object.title);
+  writer.writeLong(offsets[12], object.transposeOffset);
+  writer.writeDateTime(offsets[13], object.updatedAt);
+  writer.writeString(offsets[14], object.youtubeUrl);
 }
 
 SongCollection _songCollectionDeserialize(
@@ -166,15 +223,21 @@ SongCollection _songCollectionDeserialize(
 ) {
   final object = SongCollection();
   object.artist = reader.readString(offsets[0]);
-  object.chords = reader.readStringOrNull(offsets[1]);
-  object.defaultKey = reader.readString(offsets[2]);
-  object.hasChords = reader.readBool(offsets[3]);
-  object.id = id;
-  object.lyrics = reader.readStringOrNull(offsets[4]);
-  object.themes = reader.readStringList(offsets[5]) ?? [];
-  object.thumbnailUrl = reader.readStringOrNull(offsets[6]);
-  object.title = reader.readString(offsets[7]);
-  object.updatedAt = reader.readDateTimeOrNull(offsets[8]);
+  object.bpm = reader.readLongOrNull(offsets[1]);
+  object.ccliNumber = reader.readStringOrNull(offsets[2]);
+  object.content = reader.readString(offsets[3]);
+  object.createdAt = reader.readDateTimeOrNull(offsets[4]);
+  object.genre = reader.readStringOrNull(offsets[5]);
+  object.isarId = id;
+  object.originalKey = reader.readString(offsets[6]);
+  object.pdfUrl = reader.readStringOrNull(offsets[7]);
+  object.remoteId = reader.readString(offsets[8]);
+  object.thumbnailUrl = reader.readStringOrNull(offsets[9]);
+  object.timeSignature = reader.readString(offsets[10]);
+  object.title = reader.readString(offsets[11]);
+  object.transposeOffset = reader.readLong(offsets[12]);
+  object.updatedAt = reader.readDateTimeOrNull(offsets[13]);
+  object.youtubeUrl = reader.readStringOrNull(offsets[14]);
   return object;
 }
 
@@ -188,28 +251,40 @@ P _songCollectionDeserializeProp<P>(
     case 0:
       return (reader.readString(offset)) as P;
     case 1:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 2:
-      return (reader.readString(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 3:
-      return (reader.readBool(offset)) as P;
-    case 4:
-      return (reader.readStringOrNull(offset)) as P;
-    case 5:
-      return (reader.readStringList(offset) ?? []) as P;
-    case 6:
-      return (reader.readStringOrNull(offset)) as P;
-    case 7:
       return (reader.readString(offset)) as P;
-    case 8:
+    case 4:
       return (reader.readDateTimeOrNull(offset)) as P;
+    case 5:
+      return (reader.readStringOrNull(offset)) as P;
+    case 6:
+      return (reader.readString(offset)) as P;
+    case 7:
+      return (reader.readStringOrNull(offset)) as P;
+    case 8:
+      return (reader.readString(offset)) as P;
+    case 9:
+      return (reader.readStringOrNull(offset)) as P;
+    case 10:
+      return (reader.readString(offset)) as P;
+    case 11:
+      return (reader.readString(offset)) as P;
+    case 12:
+      return (reader.readLong(offset)) as P;
+    case 13:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 14:
+      return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
 }
 
 Id _songCollectionGetId(SongCollection object) {
-  return object.id;
+  return object.isarId;
 }
 
 List<IsarLinkBase<dynamic>> _songCollectionGetLinks(SongCollection object) {
@@ -218,14 +293,22 @@ List<IsarLinkBase<dynamic>> _songCollectionGetLinks(SongCollection object) {
 
 void _songCollectionAttach(
     IsarCollection<dynamic> col, Id id, SongCollection object) {
-  object.id = id;
+  object.isarId = id;
 }
 
 extension SongCollectionQueryWhereSort
     on QueryBuilder<SongCollection, SongCollection, QWhere> {
-  QueryBuilder<SongCollection, SongCollection, QAfterWhere> anyId() {
+  QueryBuilder<SongCollection, SongCollection, QAfterWhere> anyIsarId() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(const IdWhereClause.any());
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhere> anyRemoteId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'remoteId'),
+      );
     });
   }
 
@@ -248,72 +331,211 @@ extension SongCollectionQueryWhereSort
 
 extension SongCollectionQueryWhere
     on QueryBuilder<SongCollection, SongCollection, QWhereClause> {
-  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause> idEqualTo(
-      Id id) {
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause> isarIdEqualTo(
+      Id isarId) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(IdWhereClause.between(
-        lower: id,
-        upper: id,
+        lower: isarId,
+        upper: isarId,
       ));
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause> idNotEqualTo(
-      Id id) {
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      isarIdNotEqualTo(Id isarId) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
             .addWhereClause(
-              IdWhereClause.lessThan(upper: id, includeUpper: false),
+              IdWhereClause.lessThan(upper: isarId, includeUpper: false),
             )
             .addWhereClause(
-              IdWhereClause.greaterThan(lower: id, includeLower: false),
+              IdWhereClause.greaterThan(lower: isarId, includeLower: false),
             );
       } else {
         return query
             .addWhereClause(
-              IdWhereClause.greaterThan(lower: id, includeLower: false),
+              IdWhereClause.greaterThan(lower: isarId, includeLower: false),
             )
             .addWhereClause(
-              IdWhereClause.lessThan(upper: id, includeUpper: false),
+              IdWhereClause.lessThan(upper: isarId, includeUpper: false),
             );
       }
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause> idGreaterThan(
-      Id id,
-      {bool include = false}) {
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      isarIdGreaterThan(Id isarId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
-        IdWhereClause.greaterThan(lower: id, includeLower: include),
+        IdWhereClause.greaterThan(lower: isarId, includeLower: include),
       );
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause> idLessThan(
-      Id id,
-      {bool include = false}) {
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      isarIdLessThan(Id isarId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
-        IdWhereClause.lessThan(upper: id, includeUpper: include),
+        IdWhereClause.lessThan(upper: isarId, includeUpper: include),
       );
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause> idBetween(
-    Id lowerId,
-    Id upperId, {
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause> isarIdBetween(
+    Id lowerIsarId,
+    Id upperIsarId, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(IdWhereClause.between(
-        lower: lowerId,
+        lower: lowerIsarId,
         includeLower: includeLower,
-        upper: upperId,
+        upper: upperIsarId,
         includeUpper: includeUpper,
       ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdEqualTo(String remoteId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'remoteId',
+        value: [remoteId],
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdNotEqualTo(String remoteId) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'remoteId',
+              lower: [],
+              upper: [remoteId],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'remoteId',
+              lower: [remoteId],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'remoteId',
+              lower: [remoteId],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'remoteId',
+              lower: [],
+              upper: [remoteId],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdGreaterThan(
+    String remoteId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'remoteId',
+        lower: [remoteId],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdLessThan(
+    String remoteId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'remoteId',
+        lower: [],
+        upper: [remoteId],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdBetween(
+    String lowerRemoteId,
+    String upperRemoteId, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'remoteId',
+        lower: [lowerRemoteId],
+        includeLower: includeLower,
+        upper: [upperRemoteId],
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdStartsWith(String RemoteIdPrefix) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'remoteId',
+        lower: [RemoteIdPrefix],
+        upper: ['$RemoteIdPrefix\u{FFFFF}'],
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'remoteId',
+        value: [''],
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterWhereClause>
+      remoteIdIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.lessThan(
+              indexName: r'remoteId',
+              upper: [''],
+            ))
+            .addWhereClause(IndexWhereClause.greaterThan(
+              indexName: r'remoteId',
+              lower: [''],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.greaterThan(
+              indexName: r'remoteId',
+              lower: [''],
+            ))
+            .addWhereClause(IndexWhereClause.lessThan(
+              indexName: r'remoteId',
+              upper: [''],
+            ));
+      }
     });
   }
 
@@ -736,31 +958,105 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsIsNull() {
+      bpmIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'chords',
+        property: r'bpm',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsIsNotNull() {
+      bpmIsNotNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'chords',
+        property: r'bpm',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsEqualTo(
+      bpmEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'bpm',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      bpmGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'bpm',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      bpmLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'bpm',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      bpmBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'bpm',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      ccliNumberIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'ccliNumber',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      ccliNumberIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'ccliNumber',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      ccliNumberEqualTo(
     String? value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'chords',
+        property: r'ccliNumber',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -768,7 +1064,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsGreaterThan(
+      ccliNumberGreaterThan(
     String? value, {
     bool include = false,
     bool caseSensitive = true,
@@ -776,7 +1072,7 @@ extension SongCollectionQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         include: include,
-        property: r'chords',
+        property: r'ccliNumber',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -784,7 +1080,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsLessThan(
+      ccliNumberLessThan(
     String? value, {
     bool include = false,
     bool caseSensitive = true,
@@ -792,7 +1088,7 @@ extension SongCollectionQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.lessThan(
         include: include,
-        property: r'chords',
+        property: r'ccliNumber',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -800,7 +1096,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsBetween(
+      ccliNumberBetween(
     String? lower,
     String? upper, {
     bool includeLower = true,
@@ -809,7 +1105,7 @@ extension SongCollectionQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
-        property: r'chords',
+        property: r'ccliNumber',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -820,13 +1116,13 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsStartsWith(
+      ccliNumberStartsWith(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'chords',
+        property: r'ccliNumber',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -834,13 +1130,13 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsEndsWith(
+      ccliNumberEndsWith(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'chords',
+        property: r'ccliNumber',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -848,10 +1144,10 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsContains(String value, {bool caseSensitive = true}) {
+      ccliNumberContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.contains(
-        property: r'chords',
+        property: r'ccliNumber',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -859,10 +1155,10 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsMatches(String pattern, {bool caseSensitive = true}) {
+      ccliNumberMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.matches(
-        property: r'chords',
+        property: r'ccliNumber',
         wildcard: pattern,
         caseSensitive: caseSensitive,
       ));
@@ -870,33 +1166,33 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsIsEmpty() {
+      ccliNumberIsEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'chords',
+        property: r'ccliNumber',
         value: '',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      chordsIsNotEmpty() {
+      ccliNumberIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'chords',
+        property: r'ccliNumber',
         value: '',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyEqualTo(
+      contentEqualTo(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'defaultKey',
+        property: r'content',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -904,7 +1200,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyGreaterThan(
+      contentGreaterThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
@@ -912,7 +1208,7 @@ extension SongCollectionQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         include: include,
-        property: r'defaultKey',
+        property: r'content',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -920,7 +1216,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyLessThan(
+      contentLessThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
@@ -928,7 +1224,7 @@ extension SongCollectionQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.lessThan(
         include: include,
-        property: r'defaultKey',
+        property: r'content',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -936,7 +1232,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyBetween(
+      contentBetween(
     String lower,
     String upper, {
     bool includeLower = true,
@@ -945,7 +1241,7 @@ extension SongCollectionQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
-        property: r'defaultKey',
+        property: r'content',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -956,13 +1252,13 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyStartsWith(
+      contentStartsWith(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'defaultKey',
+        property: r'content',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -970,13 +1266,13 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyEndsWith(
+      contentEndsWith(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'defaultKey',
+        property: r'content',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -984,10 +1280,10 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyContains(String value, {bool caseSensitive = true}) {
+      contentContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.contains(
-        property: r'defaultKey',
+        property: r'content',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -995,10 +1291,10 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyMatches(String pattern, {bool caseSensitive = true}) {
+      contentMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.matches(
-        property: r'defaultKey',
+        property: r'content',
         wildcard: pattern,
         caseSensitive: caseSensitive,
       ));
@@ -1006,74 +1302,293 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyIsEmpty() {
+      contentIsEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'defaultKey',
+        property: r'content',
         value: '',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      defaultKeyIsNotEmpty() {
+      contentIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'defaultKey',
+        property: r'content',
         value: '',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      hasChordsEqualTo(bool value) {
+      createdAtIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'hasChords',
-        value: value,
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'createdAt',
       ));
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition> idEqualTo(
-      Id value) {
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      createdAtIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'createdAt',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      createdAtEqualTo(DateTime? value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'id',
+        property: r'createdAt',
         value: value,
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      idGreaterThan(
+      createdAtGreaterThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'createdAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      createdAtLessThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'createdAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      createdAtBetween(
+    DateTime? lower,
+    DateTime? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'createdAt',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'genre',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'genre',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'genre',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'genre',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'genre',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'genre',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'genre',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'genre',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'genre',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'genre',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'genre',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      genreIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'genre',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      isarIdEqualTo(Id value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'isarId',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      isarIdGreaterThan(
     Id value, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         include: include,
-        property: r'id',
+        property: r'isarId',
         value: value,
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      idLessThan(
+      isarIdLessThan(
     Id value, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.lessThan(
         include: include,
-        property: r'id',
+        property: r'isarId',
         value: value,
       ));
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition> idBetween(
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      isarIdBetween(
     Id lower,
     Id upper, {
     bool includeLower = true,
@@ -1081,7 +1596,7 @@ extension SongCollectionQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
-        property: r'id',
+        property: r'isarId',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -1091,167 +1606,13 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsIsNull() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'lyrics',
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsIsNotNull() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'lyrics',
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsEqualTo(
-    String? value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'lyrics',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsGreaterThan(
-    String? value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'lyrics',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsLessThan(
-    String? value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'lyrics',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsBetween(
-    String? lower,
-    String? upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'lyrics',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'lyrics',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'lyrics',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsContains(String value, {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'lyrics',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsMatches(String pattern, {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'lyrics',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsIsEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'lyrics',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      lyricsIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'lyrics',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementEqualTo(
+      originalKeyEqualTo(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'themes',
+        property: r'originalKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -1259,7 +1620,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementGreaterThan(
+      originalKeyGreaterThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
@@ -1267,7 +1628,7 @@ extension SongCollectionQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         include: include,
-        property: r'themes',
+        property: r'originalKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -1275,7 +1636,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementLessThan(
+      originalKeyLessThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
@@ -1283,7 +1644,7 @@ extension SongCollectionQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.lessThan(
         include: include,
-        property: r'themes',
+        property: r'originalKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -1291,7 +1652,7 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementBetween(
+      originalKeyBetween(
     String lower,
     String upper, {
     bool includeLower = true,
@@ -1300,7 +1661,7 @@ extension SongCollectionQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
-        property: r'themes',
+        property: r'originalKey',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -1311,13 +1672,13 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementStartsWith(
+      originalKeyStartsWith(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'themes',
+        property: r'originalKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -1325,13 +1686,13 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementEndsWith(
+      originalKeyEndsWith(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'themes',
+        property: r'originalKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -1339,10 +1700,10 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementContains(String value, {bool caseSensitive = true}) {
+      originalKeyContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.contains(
-        property: r'themes',
+        property: r'originalKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -1350,10 +1711,10 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementMatches(String pattern, {bool caseSensitive = true}) {
+      originalKeyMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.matches(
-        property: r'themes',
+        property: r'originalKey',
         wildcard: pattern,
         caseSensitive: caseSensitive,
       ));
@@ -1361,111 +1722,312 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementIsEmpty() {
+      originalKeyIsEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'themes',
+        property: r'originalKey',
         value: '',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesElementIsNotEmpty() {
+      originalKeyIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'themes',
+        property: r'originalKey',
         value: '',
       ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesLengthEqualTo(int length) {
+      pdfUrlIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'themes',
-        length,
-        true,
-        length,
-        true,
-      );
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'pdfUrl',
+      ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesIsEmpty() {
+      pdfUrlIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'themes',
-        0,
-        true,
-        0,
-        true,
-      );
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'pdfUrl',
+      ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'themes',
-        0,
-        false,
-        999999,
-        true,
-      );
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesLengthLessThan(
-    int length, {
-    bool include = false,
+      pdfUrlEqualTo(
+    String? value, {
+    bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'themes',
-        0,
-        true,
-        length,
-        include,
-      );
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'pdfUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesLengthGreaterThan(
-    int length, {
+      pdfUrlGreaterThan(
+    String? value, {
     bool include = false,
+    bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'themes',
-        length,
-        include,
-        999999,
-        true,
-      );
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'pdfUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
-      themesLengthBetween(
-    int lower,
-    int upper, {
+      pdfUrlLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'pdfUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      pdfUrlBetween(
+    String? lower,
+    String? upper, {
     bool includeLower = true,
     bool includeUpper = true,
+    bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'themes',
-        lower,
-        includeLower,
-        upper,
-        includeUpper,
-      );
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'pdfUrl',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      pdfUrlStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'pdfUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      pdfUrlEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'pdfUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      pdfUrlContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'pdfUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      pdfUrlMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'pdfUrl',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      pdfUrlIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'pdfUrl',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      pdfUrlIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'pdfUrl',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdEqualTo(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'remoteId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'remoteId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'remoteId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'remoteId',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'remoteId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'remoteId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'remoteId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'remoteId',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'remoteId',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      remoteIdIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'remoteId',
+        value: '',
+      ));
     });
   }
 
@@ -1624,6 +2186,142 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureEqualTo(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'timeSignature',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'timeSignature',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'timeSignature',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'timeSignature',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'timeSignature',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'timeSignature',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'timeSignature',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'timeSignature',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'timeSignature',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      timeSignatureIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'timeSignature',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
       titleEqualTo(
     String value, {
     bool caseSensitive = true,
@@ -1760,6 +2458,62 @@ extension SongCollectionQueryFilter
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      transposeOffsetEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'transposeOffset',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      transposeOffsetGreaterThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'transposeOffset',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      transposeOffsetLessThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'transposeOffset',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      transposeOffsetBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'transposeOffset',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
       updatedAtIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(const FilterCondition.isNull(
@@ -1832,6 +2586,160 @@ extension SongCollectionQueryFilter
       ));
     });
   }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'youtubeUrl',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'youtubeUrl',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'youtubeUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'youtubeUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'youtubeUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'youtubeUrl',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'youtubeUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'youtubeUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'youtubeUrl',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'youtubeUrl',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'youtubeUrl',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterFilterCondition>
+      youtubeUrlIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'youtubeUrl',
+        value: '',
+      ));
+    });
+  }
 }
 
 extension SongCollectionQueryObject
@@ -1855,56 +2763,107 @@ extension SongCollectionQuerySortBy
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByChords() {
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByBpm() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'chords', Sort.asc);
+      return query.addSortBy(r'bpm', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByBpmDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'bpm', Sort.desc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      sortByChordsDesc() {
+      sortByCcliNumber() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'chords', Sort.desc);
+      return query.addSortBy(r'ccliNumber', Sort.asc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      sortByDefaultKey() {
+      sortByCcliNumberDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'defaultKey', Sort.asc);
+      return query.addSortBy(r'ccliNumber', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByContent() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'content', Sort.asc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      sortByDefaultKeyDesc() {
+      sortByContentDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'defaultKey', Sort.desc);
+      return query.addSortBy(r'content', Sort.desc);
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByHasChords() {
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'hasChords', Sort.asc);
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      sortByHasChordsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'hasChords', Sort.desc);
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByLyrics() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'lyrics', Sort.asc);
+      return query.addSortBy(r'createdAt', Sort.asc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      sortByLyricsDesc() {
+      sortByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'lyrics', Sort.desc);
+      return query.addSortBy(r'createdAt', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByGenre() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'genre', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByGenreDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'genre', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByOriginalKey() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalKey', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByOriginalKeyDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalKey', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByPdfUrl() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'pdfUrl', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByPdfUrlDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'pdfUrl', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByRemoteId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByRemoteIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteId', Sort.desc);
     });
   }
 
@@ -1922,6 +2881,20 @@ extension SongCollectionQuerySortBy
     });
   }
 
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByTimeSignature() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'timeSignature', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByTimeSignatureDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'timeSignature', Sort.desc);
+    });
+  }
+
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByTitle() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'title', Sort.asc);
@@ -1931,6 +2904,20 @@ extension SongCollectionQuerySortBy
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy> sortByTitleDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'title', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByTransposeOffset() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'transposeOffset', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByTransposeOffsetDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'transposeOffset', Sort.desc);
     });
   }
 
@@ -1944,6 +2931,20 @@ extension SongCollectionQuerySortBy
       sortByUpdatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'updatedAt', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByYoutubeUrl() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'youtubeUrl', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      sortByYoutubeUrlDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'youtubeUrl', Sort.desc);
     });
   }
 }
@@ -1963,68 +2964,120 @@ extension SongCollectionQuerySortThenBy
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByChords() {
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByBpm() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'chords', Sort.asc);
+      return query.addSortBy(r'bpm', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByBpmDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'bpm', Sort.desc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      thenByChordsDesc() {
+      thenByCcliNumber() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'chords', Sort.desc);
+      return query.addSortBy(r'ccliNumber', Sort.asc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      thenByDefaultKey() {
+      thenByCcliNumberDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'defaultKey', Sort.asc);
+      return query.addSortBy(r'ccliNumber', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByContent() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'content', Sort.asc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      thenByDefaultKeyDesc() {
+      thenByContentDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'defaultKey', Sort.desc);
+      return query.addSortBy(r'content', Sort.desc);
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByHasChords() {
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'hasChords', Sort.asc);
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      thenByHasChordsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'hasChords', Sort.desc);
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenById() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'id', Sort.asc);
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByIdDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'id', Sort.desc);
-    });
-  }
-
-  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByLyrics() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'lyrics', Sort.asc);
+      return query.addSortBy(r'createdAt', Sort.asc);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
-      thenByLyricsDesc() {
+      thenByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'lyrics', Sort.desc);
+      return query.addSortBy(r'createdAt', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByGenre() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'genre', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByGenreDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'genre', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByIsarId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isarId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByIsarIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isarId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByOriginalKey() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalKey', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByOriginalKeyDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalKey', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByPdfUrl() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'pdfUrl', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByPdfUrlDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'pdfUrl', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByRemoteId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByRemoteIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteId', Sort.desc);
     });
   }
 
@@ -2042,6 +3095,20 @@ extension SongCollectionQuerySortThenBy
     });
   }
 
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByTimeSignature() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'timeSignature', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByTimeSignatureDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'timeSignature', Sort.desc);
+    });
+  }
+
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByTitle() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'title', Sort.asc);
@@ -2051,6 +3118,20 @@ extension SongCollectionQuerySortThenBy
   QueryBuilder<SongCollection, SongCollection, QAfterSortBy> thenByTitleDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'title', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByTransposeOffset() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'transposeOffset', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByTransposeOffsetDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'transposeOffset', Sort.desc);
     });
   }
 
@@ -2066,6 +3147,20 @@ extension SongCollectionQuerySortThenBy
       return query.addSortBy(r'updatedAt', Sort.desc);
     });
   }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByYoutubeUrl() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'youtubeUrl', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QAfterSortBy>
+      thenByYoutubeUrlDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'youtubeUrl', Sort.desc);
+    });
+  }
 }
 
 extension SongCollectionQueryWhereDistinct
@@ -2077,37 +3172,58 @@ extension SongCollectionQueryWhereDistinct
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByChords(
-      {bool caseSensitive = true}) {
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByBpm() {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'chords', caseSensitive: caseSensitive);
+      return query.addDistinctBy(r'bpm');
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByDefaultKey(
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByCcliNumber(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'defaultKey', caseSensitive: caseSensitive);
+      return query.addDistinctBy(r'ccliNumber', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByContent(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'content', caseSensitive: caseSensitive);
     });
   }
 
   QueryBuilder<SongCollection, SongCollection, QDistinct>
-      distinctByHasChords() {
+      distinctByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'hasChords');
+      return query.addDistinctBy(r'createdAt');
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByLyrics(
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByGenre(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'lyrics', caseSensitive: caseSensitive);
+      return query.addDistinctBy(r'genre', caseSensitive: caseSensitive);
     });
   }
 
-  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByThemes() {
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByOriginalKey(
+      {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'themes');
+      return query.addDistinctBy(r'originalKey', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByPdfUrl(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'pdfUrl', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByRemoteId(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'remoteId', caseSensitive: caseSensitive);
     });
   }
 
@@ -2115,6 +3231,14 @@ extension SongCollectionQueryWhereDistinct
       distinctByThumbnailUrl({bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'thumbnailUrl', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QDistinct>
+      distinctByTimeSignature({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'timeSignature',
+          caseSensitive: caseSensitive);
     });
   }
 
@@ -2126,18 +3250,32 @@ extension SongCollectionQueryWhereDistinct
   }
 
   QueryBuilder<SongCollection, SongCollection, QDistinct>
+      distinctByTransposeOffset() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'transposeOffset');
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QDistinct>
       distinctByUpdatedAt() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'updatedAt');
+    });
+  }
+
+  QueryBuilder<SongCollection, SongCollection, QDistinct> distinctByYoutubeUrl(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'youtubeUrl', caseSensitive: caseSensitive);
     });
   }
 }
 
 extension SongCollectionQueryProperty
     on QueryBuilder<SongCollection, SongCollection, QQueryProperty> {
-  QueryBuilder<SongCollection, int, QQueryOperations> idProperty() {
+  QueryBuilder<SongCollection, int, QQueryOperations> isarIdProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'id');
+      return query.addPropertyName(r'isarId');
     });
   }
 
@@ -2147,34 +3285,52 @@ extension SongCollectionQueryProperty
     });
   }
 
-  QueryBuilder<SongCollection, String?, QQueryOperations> chordsProperty() {
+  QueryBuilder<SongCollection, int?, QQueryOperations> bpmProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'chords');
+      return query.addPropertyName(r'bpm');
     });
   }
 
-  QueryBuilder<SongCollection, String, QQueryOperations> defaultKeyProperty() {
+  QueryBuilder<SongCollection, String?, QQueryOperations> ccliNumberProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'defaultKey');
+      return query.addPropertyName(r'ccliNumber');
     });
   }
 
-  QueryBuilder<SongCollection, bool, QQueryOperations> hasChordsProperty() {
+  QueryBuilder<SongCollection, String, QQueryOperations> contentProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'hasChords');
+      return query.addPropertyName(r'content');
     });
   }
 
-  QueryBuilder<SongCollection, String?, QQueryOperations> lyricsProperty() {
+  QueryBuilder<SongCollection, DateTime?, QQueryOperations>
+      createdAtProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'lyrics');
+      return query.addPropertyName(r'createdAt');
     });
   }
 
-  QueryBuilder<SongCollection, List<String>, QQueryOperations>
-      themesProperty() {
+  QueryBuilder<SongCollection, String?, QQueryOperations> genreProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'themes');
+      return query.addPropertyName(r'genre');
+    });
+  }
+
+  QueryBuilder<SongCollection, String, QQueryOperations> originalKeyProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'originalKey');
+    });
+  }
+
+  QueryBuilder<SongCollection, String?, QQueryOperations> pdfUrlProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'pdfUrl');
+    });
+  }
+
+  QueryBuilder<SongCollection, String, QQueryOperations> remoteIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'remoteId');
     });
   }
 
@@ -2185,9 +3341,23 @@ extension SongCollectionQueryProperty
     });
   }
 
+  QueryBuilder<SongCollection, String, QQueryOperations>
+      timeSignatureProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'timeSignature');
+    });
+  }
+
   QueryBuilder<SongCollection, String, QQueryOperations> titleProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'title');
+    });
+  }
+
+  QueryBuilder<SongCollection, int, QQueryOperations>
+      transposeOffsetProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'transposeOffset');
     });
   }
 
@@ -2195,6 +3365,12 @@ extension SongCollectionQueryProperty
       updatedAtProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'updatedAt');
+    });
+  }
+
+  QueryBuilder<SongCollection, String?, QQueryOperations> youtubeUrlProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'youtubeUrl');
     });
   }
 }

@@ -17,6 +17,32 @@ class UserProfile {
     this.profileImageUrl,
   });
 
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    final rawRoles = json['roles'] as List<dynamic>? ?? [];
+    final parsedRoles = rawRoles
+        .map((r) => TeamRole.fromString(r.toString()))
+        .whereType<TeamRole>()
+        .toSet();
+
+    return UserProfile(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      roles: parsedRoles,
+      profileImageUrl: json['profile_image_url'] as String? ?? json['profileImageUrl'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'roles': roles.map((r) => r.name).toList(),
+      'profile_image_url': profileImageUrl,
+    };
+  }
+
   // Permission Getters
   
   /// The ONLY role that can Create Events, set Date/Time/Location, and assign profiles to roles.

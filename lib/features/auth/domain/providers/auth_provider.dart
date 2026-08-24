@@ -1,58 +1,82 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../profile/domain/entities/team_role.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../profile/domain/entities/user_profile.dart';
+import '../../data/repositories/auth_repository_impl.dart';
+import '../repositories/auth_repository.dart';
+
+/// Loading state for authentication operations
+final authLoadingProvider = StateProvider<bool>((ref) => false);
+
+/// Error state containing recent authentication failure messages
+final authErrorProvider = StateProvider<String?>((ref) => null);
 
 class AuthNotifier extends Notifier<UserProfile?> {
+  late final AuthRepository _repository;
+
   @override
   UserProfile? build() {
-    // Default initial state is null (unauthenticated) to test login route guards
+    _repository = ref.watch(authRepositoryProvider);
+    // Initial check for existing active session
+    _checkInitialAuth();
     return null;
   }
 
-  void loginAsMusicDirector() {
-    state = const UserProfile(
-      id: 'user_md_01',
-      name: 'Pastor Alex',
-      email: 'alex@church.org',
-      roles: {
-        TeamRole.musicDirector,
-        TeamRole.worshipLeader,
-        TeamRole.acousticGuitarist,
-      },
-      profileImageUrl:
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300',
-    );
+  Future<void> _checkInitialAuth() async {
+    final user = await _repository.getCurrentUser();
+    if (user != null) {
+      state = user;
+    }
   }
 
-  void loginAsWorshipLeader() {
-    state = const UserProfile(
-      id: 'user_wl_02',
-      name: 'Sarah Smith',
-      email: 'sarah@church.org',
-      roles: {
-        TeamRole.worshipLeader,
-        TeamRole.singer,
-      },
-      profileImageUrl:
-          'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=300',
-    );
+  /// Real Supabase authentication with email and password
+  Future<bool> login({
+    required String email,
+    required String password,
+  }) async {
+    ref.read(authLoadingProvider.notifier).state = true;
+    ref.read(authErrorProvider.notifier).state = null;
+
+    try {
+      final user = await _repository.login(email: email, password: password);
+      state = user;
+      ref.read(authLoadingProvider.notifier).state = false;
+      return true;
+    } on Failure catch (e) {
+      ref.read(authErrorProvider.notifier).state = e.message;
+      ref.read(authLoadingProvider.notifier).state = false;
+      return false;
+    } catch (e) {
+      ref.read(authErrorProvider.notifier).state = 'An unexpected error occurred. Please try again.';
+      ref.read(authLoadingProvider.notifier).state = false;
+      return false;
+    }
   }
 
-  void loginAsStandardMember() {
-    state = const UserProfile(
-      id: 'user_std_03',
-      name: 'David Lee',
-      email: 'david@church.org',
-      roles: {
-        TeamRole.drummer,
-      },
-      profileImageUrl:
-          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300',
-    );
+  /// Preset Helper for Pastor Alex (Music Director)
+  Future<bool> loginAsMusicDirector() async {
+    return login(email: 'alex@church.org', password: 'alex123');
   }
 
-  void logout() {
-    state = null;
+  /// Preset Helper for Sarah Smith (Worship Leader)
+  Future<bool> loginAsWorshipLeader() async {
+    return login(email: 'sarah@church.org', password: 'sarah123');
+  }
+
+  /// Preset Helper for David Lee (Standard Member / Musician)
+  Future<bool> loginAsStandardMember() async {
+    return login(email: 'david@church.org', password: 'david123');
+  }
+
+  /// Log out from Supabase session
+  Future<void> logout() async {
+    ref.read(authLoadingProvider.notifier).state = true;
+    try {
+      await _repository.logout();
+    } finally {
+      state = null;
+      ref.read(authLoadingProvider.notifier).state = false;
+      ref.read(authErrorProvider.notifier).state = null;
+    }
   }
 }
 

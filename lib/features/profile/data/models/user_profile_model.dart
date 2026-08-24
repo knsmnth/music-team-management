@@ -28,6 +28,7 @@ class UserProfileModel extends UserProfile {
   }
 
   /// Converts the model back into a JSON map.
+  @override
   Map<String, dynamic> toJson() {
     return {
       'id': id,

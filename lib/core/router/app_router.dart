@@ -9,6 +9,8 @@ import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/service_calendar/presentation/pages/calendar_page.dart';
 import '../../features/service_calendar/presentation/pages/event_detail_page.dart';
 import '../../features/setlists/presentation/setlist_builder_screen.dart';
+import '../../features/song_library/domain/entities/song.dart';
+import '../../features/song_library/presentation/pages/add_edit_song_page.dart';
 import '../../features/song_library/presentation/pages/song_detail_page.dart';
 import '../../features/song_library/presentation/pages/song_library_page.dart';
 import '../widgets/main_scaffold_with_nav_bar.dart';
@@ -95,13 +97,35 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 path: '/songs',
                 builder: (context, state) => const SongLibraryPage(),
                 routes: [
+                  // Fullscreen Add New Song Route using rootNavigatorKey
+                  GoRoute(
+                    path: 'new',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final songExtra = state.extra is Song ? state.extra as Song : null;
+                      return AddEditSongPage(existingSong: songExtra);
+                    },
+                  ),
+                  // Fullscreen Edit Song Route using rootNavigatorKey
+                  GoRoute(
+                    path: ':songId/edit',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final songExtra = state.extra is Song ? state.extra as Song : null;
+                      return AddEditSongPage(existingSong: songExtra);
+                    },
+                  ),
                   // Fullscreen Song Detail Route using rootNavigatorKey
                   GoRoute(
                     path: ':songId',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final songId = state.pathParameters['songId'] ?? '';
-                      return SongDetailPage(songId: songId);
+                      final songExtra = state.extra is Song ? state.extra as Song : null;
+                      return SongDetailPage(
+                        songId: songId,
+                        initialSong: songExtra,
+                      );
                     },
                   ),
                 ],

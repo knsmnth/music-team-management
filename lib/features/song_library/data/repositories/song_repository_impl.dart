@@ -1,30 +1,56 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/song.dart';
 import '../datasources/local_song_data_source.dart';
-import '../datasources/remote_song_data_source.dart';
+import '../datasources/music_metadata_remote_data_source.dart';
+import '../datasources/supabase_song_data_source.dart';
 import '../models/song_collection.dart';
+import '../models/song_model.dart';
 
 abstract class SongRepository {
   Future<List<Song>> getAllSongs();
   Future<List<Song>> searchSongs(String query, String category, {bool includeOnline = false});
-  Future<void> addSong(Song song);
-  Future<void> downloadSongToLibrary(Song remoteSong);
+  Future<List<Song>> searchOnlineCatalog(String query);
+  Future<Song> addSongToLibrary(Song song);
+  Future<void> removeSongFromLibrary(String songId);
+  Future<void> removeSongFromLibraryBySong(Song song);
   Future<void> seedDummyData();
+  Future<bool> isSongInLibrary(String title, String artist);
 }
 
 class SongRepositoryImpl implements SongRepository {
   final LocalSongDataSource localDataSource;
-  final RemoteSongDataSource remoteDataSource;
+  final MusicMetadataRemoteDataSource musicMetadataRemoteDataSource;
+  final SupabaseSongDataSource supabaseDataSource;
 
   SongRepositoryImpl({
     required this.localDataSource,
-    required this.remoteDataSource,
+    required this.musicMetadataRemoteDataSource,
+    required this.supabaseDataSource,
   });
 
   @override
   Future<List<Song>> getAllSongs() async {
-    final collections = await localDataSource.getAllSongs();
-    return collections.map((c) => c.toDomain().copyWith(isLocal: true)).toList();
+    // 1. Fetch from local Isar cache
+    final localCollections = await localDataSource.getAllSongs();
+    final localSongs = localCollections.map((c) => c.toDomain().copyWith(isLocal: true)).toList();
+
+    // 2. Fetch from Supabase remote library in the background or combine
+    try {
+      final remoteSupabaseSongs = await supabaseDataSource.getSongs();
+      final localTitles = localSongs.map((s) => s.title.toLowerCase().trim()).toSet();
+
+      for (final remote in remoteSupabaseSongs) {
+        if (!localTitles.contains(remote.title.toLowerCase().trim())) {
+          // Cache into local Isar
+          await localDataSource.addSong(SongCollection.fromDomain(remote));
+          localSongs.add(remote.copyWith(isLocal: true));
+        }
+      }
+    } catch (_) {
+      // Offline fallback: rely on local Isar
+    }
+
+    return localSongs;
   }
 
   @override
@@ -33,41 +59,80 @@ class SongRepositoryImpl implements SongRepository {
     String category, {
     bool includeOnline = false,
   }) async {
-    // 1. Fetch local matching songs from Isar
+    // 1. Query local Isar
     final localCollections = await localDataSource.searchSongs(query, category);
     final localSongs = localCollections.map((c) => c.toDomain().copyWith(isLocal: true)).toList();
 
-    // 2. Fetch remote online songs if explicitly requested or if local results are empty
-    List<Song> remoteSongs = [];
+    // 2. Query online music APIs if requested or if local is empty and query is provided
+    List<Song> onlineResults = [];
     if (includeOnline || (localSongs.isEmpty && query.trim().isNotEmpty)) {
       try {
-        final remoteModels = await remoteDataSource.searchOnlineSongs(query);
-        final localTitles = localSongs.map((s) => s.title.toLowerCase()).toSet();
+        final onlineModels = await musicMetadataRemoteDataSource.searchOnlineSongs(query);
+        final localTitles = localSongs.map((s) => s.title.toLowerCase().trim()).toSet();
 
-        // Tag remote songs as non-local and filter out any duplicates already stored locally
-        remoteSongs = remoteModels
-            .where((s) => !localTitles.contains(s.title.toLowerCase()))
+        onlineResults = onlineModels
+            .where((s) => !localTitles.contains(s.title.toLowerCase().trim()))
             .map((s) => s.copyWith(isLocal: false))
             .toList();
-      } catch (_) {
-        // Fallback gracefully to local results on network failure
-      }
+      } catch (_) {}
     }
 
-    return [...localSongs, ...remoteSongs];
+    return [...localSongs, ...onlineResults];
   }
 
   @override
-  Future<void> addSong(Song song) async {
-    final collection = SongCollection.fromDomain(song);
-    await localDataSource.addSong(collection);
+  Future<List<Song>> searchOnlineCatalog(String query) async {
+    final models = await musicMetadataRemoteDataSource.searchOnlineSongs(query);
+    final localSongs = await localDataSource.getAllSongs();
+    final localTitles = localSongs.map((s) => s.title.toLowerCase().trim()).toSet();
+
+    return models.map((model) {
+      final inLibrary = localTitles.contains(model.title.toLowerCase().trim());
+      return model.copyWith(isLocal: inLibrary);
+    }).toList();
   }
 
   @override
-  Future<void> downloadSongToLibrary(Song remoteSong) async {
-    final localSong = remoteSong.copyWith(isLocal: true);
-    final collection = SongCollection.fromDomain(localSong);
+  Future<Song> addSongToLibrary(Song song) async {
+    final localSong = song.copyWith(isLocal: true);
+
+    // 1. Persist to Supabase if connected
+    Song persistedSong = localSong;
+    try {
+      final savedRemote = await supabaseDataSource.saveSong(SongModel.fromEntity(localSong));
+      persistedSong = savedRemote.copyWith(isLocal: true);
+    } catch (_) {}
+
+    // 2. Persist to local Isar database
+    final collection = SongCollection.fromDomain(persistedSong);
     await localDataSource.addSong(collection);
+
+    return persistedSong;
+  }
+
+  @override
+  Future<void> removeSongFromLibrary(String songId) async {
+    try {
+      await supabaseDataSource.deleteSong(songId);
+    } catch (_) {}
+    await localDataSource.deleteSong(songId);
+  }
+
+  @override
+  Future<void> removeSongFromLibraryBySong(Song song) async {
+    try {
+      await supabaseDataSource.deleteSong(song.id);
+    } catch (_) {}
+    await localDataSource.deleteSong(song.id);
+    await localDataSource.deleteSongByTitleAndArtist(song.title, song.artist);
+  }
+
+  @override
+  Future<bool> isSongInLibrary(String title, String artist) async {
+    final allSongs = await localDataSource.getAllSongs();
+    return allSongs.any((s) =>
+        s.title.toLowerCase().trim() == title.toLowerCase().trim() &&
+        s.artist.toLowerCase().trim() == artist.toLowerCase().trim());
   }
 
   @override
@@ -78,9 +143,12 @@ class SongRepositoryImpl implements SongRepository {
 
 final songRepositoryProvider = Provider<SongRepository>((ref) {
   final localDataSource = ref.watch(localSongDataSourceProvider);
-  final remoteDataSource = ref.watch(remoteSongDataSourceProvider);
+  final musicMetadataRemote = ref.watch(musicMetadataRemoteDataSourceProvider);
+  final supabaseDataSource = ref.watch(supabaseSongDataSourceProvider);
+
   return SongRepositoryImpl(
     localDataSource: localDataSource,
-    remoteDataSource: remoteDataSource,
+    musicMetadataRemoteDataSource: musicMetadataRemote,
+    supabaseDataSource: supabaseDataSource,
   );
 });

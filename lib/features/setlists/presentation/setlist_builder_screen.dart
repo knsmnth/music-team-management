@@ -246,6 +246,7 @@ class _SetlistSection extends StatelessWidget {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: songs.length,
+            // ignore: deprecated_member_use
             onReorder: onReorder,
             itemBuilder: (context, index) {
               final song = songs[index];

@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:worship_management/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:worship_management/features/auth/domain/repositories/auth_repository.dart';
+import 'package:worship_management/features/profile/domain/entities/user_profile.dart';
 import 'package:worship_management/main.dart';
 
 class MockHttpOverrides extends HttpOverrides {
@@ -69,16 +72,37 @@ final List<int> _transparentPixel = [
   0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ];
 
+class MockSmokeAuthRepository implements AuthRepository {
+  @override
+  Future<UserProfile> login({required String email, required String password}) async {
+    return const UserProfile(
+      id: 'test',
+      name: 'Test',
+      email: 'test@church.org',
+      roles: {},
+    );
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<UserProfile?> getCurrentUser() async => null;
+}
+
 void main() {
   setUpAll(() {
     HttpOverrides.global = MockHttpOverrides();
   });
 
   testWidgets('App loads successfully smoke test', (WidgetTester tester) async {
-    // Build our app wrapped in ProviderScope and trigger a frame.
+    // Build our app wrapped in ProviderScope with mock overrides and trigger a frame.
     await tester.pumpWidget(
-      const ProviderScope(
-        child: WorshipManagementApp(),
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(MockSmokeAuthRepository()),
+        ],
+        child: const WorshipManagementApp(),
       ),
     );
 
