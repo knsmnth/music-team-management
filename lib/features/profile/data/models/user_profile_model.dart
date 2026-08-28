@@ -10,24 +10,22 @@ class UserProfileModel extends UserProfile {
     super.profileImageUrl,
   });
 
-  /// Factory constructor to parse JSON data safely.
+  /// Factory constructor to parse JSON data safely from Supabase / API.
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
     return UserProfileModel(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       roles: (json['roles'] as List<dynamic>?)
-              ?.map((e) => TeamRole.values.firstWhere(
-                    (role) => role.name == e,
-                    orElse: () => TeamRole.singer,
-                  ))
+              ?.map((e) => TeamRole.fromString(e.toString()))
+              .whereType<TeamRole>()
               .toSet() ??
           {},
-      profileImageUrl: json['profileImageUrl'] as String?,
+      profileImageUrl: json['profile_image_url'] as String? ?? json['profileImageUrl'] as String?,
     );
   }
 
-  /// Converts the model back into a JSON map.
+  /// Converts the model back into a standard JSON map.
   @override
   Map<String, dynamic> toJson() {
     return {
@@ -36,6 +34,18 @@ class UserProfileModel extends UserProfile {
       'email': email,
       'roles': roles.map((role) => role.name).toList(),
       'profileImageUrl': profileImageUrl,
+      'profile_image_url': profileImageUrl,
+    };
+  }
+
+  /// Map format formatted for Supabase postgres table
+  Map<String, dynamic> toSupabaseJson() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'roles': roles.map((role) => role.name).toList(),
+      'profile_image_url': profileImageUrl,
     };
   }
 

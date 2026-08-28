@@ -1,33 +1,43 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/theme/app_theme.dart';
-import '../data/dummy_dashboard_data.dart';
-import '../../auth/domain/providers/auth_provider.dart';
-import '../../song_library/domain/entities/song_list.dart';
-import '../../service_calendar/domain/entities/event.dart';
+import 'package:intl/intl.dart';
 
-class DashboardScreen extends StatelessWidget {
+import '../../../core/constants/app_assets.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../auth/domain/providers/auth_provider.dart';
+import '../../service_calendar/data/repositories/event_repository_impl.dart';
+import '../../service_calendar/domain/entities/event.dart';
+import '../../setlists/data/repositories/setlist_repository_impl.dart';
+import '../../setlists/domain/entities/setlist.dart';
+
+class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
+    final hasRole = user?.hasAssignedRole ?? false;
+
+    return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          physics: BouncingScrollPhysics(),
+          physics: const BouncingScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _DashboardHeader(),
-              SizedBox(height: 20),
-              _QuickActions(),
-              SizedBox(height: 24),
-              _RecentSongLists(),
-              SizedBox(height: 24),
-              _UpcomingServices(),
-              SizedBox(height: 24),
+              const _DashboardBrandHeader(),
+              const _DashboardHeader(),
+              if (!hasRole) const _UnassignedRoleBanner(),
+              const SizedBox(height: 20),
+              const _QuickActions(),
+              const SizedBox(height: 24),
+              const _RecentSongLists(),
+              const SizedBox(height: 24),
+              const _UpcomingServices(),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -36,15 +46,105 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-/// 1. Header Component with Glassmorphism, User Avatar, Role Badge & Logout Button
+/// Top Brand Header with small transparent logo on the left above the dashboard
+class _DashboardBrandHeader extends StatelessWidget {
+  const _DashboardBrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18.0, 8.0, 18.0, 4.0),
+      child: Row(
+        children: [
+          Image.asset(
+            AppAssets.logoNoBox,
+            height: 32,
+            width: 32,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'BANSAY',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.5,
+              color: isDark ? AppTheme.textLight : AppTheme.textDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Unassigned Role Banner for newly registered users
+class _UnassignedRoleBanner extends StatelessWidget {
+  const _UnassignedRoleBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Welcome! You have access to the Song Library. An Admin or Music Director will assign your team role soon to unlock calendar & setlists.',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                color: const Color(0xFFD97706),
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 1. Header Component with Dynamic Greetings & Synced User Photo (No Logout Button)
 class _DashboardHeader extends ConsumerWidget {
   const _DashboardHeader();
+
+  String _getGreeting(String firstName) {
+    final hour = DateTime.now().hour;
+    if (hour >= 4 && hour < 12) {
+      return 'Good morning, $firstName!';
+    } else if (hour >= 12 && hour < 17) {
+      return 'Good afternoon, $firstName!';
+    } else {
+      return 'Good evening, $firstName!';
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final user = ref.watch(authProvider) ?? DummyDashboardData.currentUser;
+    final user = ref.watch(authProvider);
+
+    final userName = user?.name ?? 'Worship Team Member';
+    final firstName = user?.firstName ?? 'Member';
+    final userInitial = userName.isNotEmpty ? userName.substring(0, 1).toUpperCase() : 'W';
+    final isDirector = user?.isMusicDirector == true;
+    final isLeader = user?.isWorshipLeader == true;
+    final isAdmin = user?.isAdmin == true;
+
+    final greeting = _getGreeting(firstName);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -67,7 +167,7 @@ class _DashboardHeader extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                // User Avatar with 2px solid border rgba(19, 91, 236, 0.2)
+                // Synced User Avatar
                 Container(
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
@@ -78,45 +178,47 @@ class _DashboardHeader extends ConsumerWidget {
                     ),
                   ),
                   child: CircleAvatar(
-                    radius: 22,
+                    radius: 24,
                     backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    backgroundImage: user.profileImageUrl != null
+                    backgroundImage: (user?.profileImageUrl != null && user!.profileImageUrl!.isNotEmpty)
                         ? NetworkImage(user.profileImageUrl!)
                         : null,
-                    child: user.profileImageUrl == null
+                    child: (user?.profileImageUrl == null || user!.profileImageUrl!.isEmpty)
                         ? Text(
-                            user.name.substring(0, 1),
+                            userInitial,
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.bold,
+                              fontSize: 18,
                               color: AppTheme.primaryColor,
                             ),
                           )
                         : null,
                   ),
                 ),
-                const SizedBox(width: 12),
-                // Greeting Text & Primary Role Badge
+                const SizedBox(width: 14),
+                // Greeting Text & Synced Name & Role Badge
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Welcome back,',
+                        greeting,
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textSlate,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? AppTheme.textLight : AppTheme.textDark,
                         ),
                       ),
+                      const SizedBox(height: 2),
                       Row(
                         children: [
                           Flexible(
                             child: Text(
-                              user.name,
+                              userName,
                               style: GoogleFonts.plusJakartaSans(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.textSlate,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -124,67 +226,41 @@ class _DashboardHeader extends ConsumerWidget {
                           ),
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: user.isMusicDirector
-                                  ? const Color(0xFF135BEC).withValues(alpha: 0.15)
-                                  : user.isWorshipLeader
-                                      ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
-                                      : const Color(0xFF64748B).withValues(alpha: 0.15),
+                              color: isAdmin
+                                  ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
+                                  : isDirector
+                                      ? const Color(0xFF135BEC).withValues(alpha: 0.15)
+                                      : isLeader
+                                          ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                                          : const Color(0xFF64748B).withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              user.isMusicDirector
-                                  ? 'Director'
-                                  : user.isWorshipLeader
-                                      ? 'Leader'
-                                      : 'Member',
+                              isAdmin
+                                  ? 'Admin'
+                                  : isDirector
+                                      ? 'Director'
+                                      : isLeader
+                                          ? 'Leader'
+                                          : 'Member',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: user.isMusicDirector
-                                    ? AppTheme.primaryColor
-                                    : user.isWorshipLeader
-                                        ? const Color(0xFF8B5CF6)
-                                        : const Color(0xFF64748B),
+                                color: isAdmin
+                                    ? const Color(0xFF8B5CF6)
+                                    : isDirector
+                                        ? AppTheme.primaryColor
+                                        : isLeader
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFF64748B),
                               ),
                             ),
                           ),
                         ],
                       ),
                     ],
-                  ),
-                ),
-                // Logout Button
-                Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? AppTheme.cardColorDark : Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: AppTheme.cardShadow,
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFE2E8F0),
-                      width: 1,
-                    ),
-                  ),
-                  child: IconButton(
-                    onPressed: () {
-                      ref.read(authProvider.notifier).logout();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Logged out successfully'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                    },
-                    tooltip: 'Logout',
-                    icon: const Icon(
-                      Icons.logout_rounded,
-                      size: 20,
-                      color: Color(0xFFEF4444),
-                    ),
                   ),
                 ),
               ],
@@ -197,12 +273,13 @@ class _DashboardHeader extends ConsumerWidget {
 }
 
 /// 2. Quick Actions Grid/Row
-class _QuickActions extends StatelessWidget {
+class _QuickActions extends ConsumerWidget {
   const _QuickActions();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final user = ref.watch(authProvider);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -217,9 +294,16 @@ class _QuickActions extends StatelessWidget {
               iconColor: AppTheme.primaryColor,
               isDark: isDark,
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Create Setlist clicked')),
-                );
+                if (user?.canCreateSetlist == true) {
+                  context.push('/setlists/new');
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Create Setlist requires role assignment by an Admin or Music Director.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
               },
             ),
           ),
@@ -233,9 +317,7 @@ class _QuickActions extends StatelessWidget {
               iconColor: const Color(0xFF8B5CF6),
               isDark: isDark,
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Browse Library clicked')),
-                );
+                context.go('/songs');
               },
             ),
           ),
@@ -284,7 +366,6 @@ class _QuickActionButton extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Icon inside colored circular overlay
               Container(
                 width: 42,
                 height: 42,
@@ -331,13 +412,13 @@ class _QuickActionButton extends StatelessWidget {
   }
 }
 
-/// 3. Recent Song Lists (Horizontal Scroll)
-class _RecentSongLists extends StatelessWidget {
+/// 3. Recent Song Lists (Horizontal Scroll Carousel)
+class _RecentSongLists extends ConsumerWidget {
   const _RecentSongLists();
 
   @override
-  Widget build(BuildContext context) {
-    final songLists = DummyDashboardData.recentSongLists;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final setlistsAsync = ref.watch(allSetlistsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
@@ -357,7 +438,9 @@ class _RecentSongLists extends StatelessWidget {
                 ),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  context.push('/setlists');
+                },
                 child: Text(
                   'View All',
                   style: GoogleFonts.plusJakartaSans(
@@ -372,16 +455,52 @@ class _RecentSongLists extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 157.5,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: songLists.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 14),
-            itemBuilder: (context, index) {
-              return _RecentSongListCard(songList: songLists[index]);
+          height: 160,
+          child: setlistsAsync.when(
+            data: (setlists) {
+              if (setlists.isEmpty) {
+                return Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  child: Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.playlist_add_rounded, color: AppTheme.primaryColor),
+                        const SizedBox(width: 10),
+                        Text(
+                          'No recent setlists. Tap "Create Setlist" to build one!',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            color: AppTheme.textSlate,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: setlists.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 14),
+                itemBuilder: (context, index) {
+                  return _RecentSetlistCard(setlist: setlists[index]);
+                },
+              );
             },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, __) => const SizedBox.shrink(),
           ),
         ),
       ],
@@ -389,138 +508,137 @@ class _RecentSongLists extends StatelessWidget {
   }
 }
 
-class _RecentSongListCard extends StatelessWidget {
-  final SongList songList;
+class _RecentSetlistCard extends StatelessWidget {
+  final Setlist setlist;
 
-  const _RecentSongListCard({required this.songList});
+  const _RecentSetlistCard({required this.setlist});
 
   @override
   Widget build(BuildContext context) {
-    final isReady = songList.status.toLowerCase() == 'ready';
+    final isReady = setlist.status.toLowerCase() == 'ready';
+    final dateStr = setlist.eventDate != null
+        ? DateFormat('MMM d, yyyy').format(setlist.eventDate!)
+        : 'Upcoming';
 
-    return Container(
-      width: 280,
-      height: 157.5,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: AppTheme.cardShadow,
-        image: songList.coverImageUrl != null
-            ? DecorationImage(
-                image: NetworkImage(songList.coverImageUrl!),
-                fit: BoxFit.cover,
-              )
-            : null,
-        color: const Color(0xFF1E293B),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(
-          children: [
-            // Dark linear gradient overlay (0deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0) 100%)
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Color.fromRGBO(0, 0, 0, 0.85),
-                      Color.fromRGBO(0, 0, 0, 0.2),
-                      Colors.transparent,
-                    ],
-                    stops: [0.0, 0.6, 1.0],
+    final bgImage = setlist.coverImageUrl ??
+        'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400';
+
+    return InkWell(
+      onTap: () {
+        context.push('/setlists/${setlist.id}');
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 280,
+        height: 157.5,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: AppTheme.cardShadow,
+          image: DecorationImage(
+            image: NetworkImage(bgImage),
+            fit: BoxFit.cover,
+          ),
+          color: const Color(0xFF1E293B),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        Color.fromRGBO(0, 0, 0, 0.85),
+                        Color.fromRGBO(0, 0, 0, 0.2),
+                        Colors.transparent,
+                      ],
+                      stops: [0.0, 0.6, 1.0],
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Top Right Status Overlay Pill with backdrop-filter blur(2px)
-            Positioned(
-              top: 10,
-              right: 10,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isReady
-                          ? const Color(0xFF22C55E).withValues(alpha: 0.25)
-                          : const Color(0xFF3B82F6).withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
+              Positioned(
+                top: 10,
+                right: 10,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
                         color: isReady
-                            ? const Color(0xFF22C55E).withValues(alpha: 0.5)
-                            : const Color(0xFF3B82F6).withValues(alpha: 0.5),
-                        width: 1,
+                            ? const Color(0xFF22C55E).withValues(alpha: 0.25)
+                            : const Color(0xFF3B82F6).withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isReady
+                              ? const Color(0xFF22C55E).withValues(alpha: 0.5)
+                              : const Color(0xFF3B82F6).withValues(alpha: 0.5),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        setlist.status,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: isReady
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFF60A5FA),
+                        ),
                       ),
                     ),
-                    child: Text(
-                      songList.status,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 12,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      setlist.title,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
+                        fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: isReady
-                            ? const Color(0xFF4ADE80)
-                            : const Color(0xFF60A5FA),
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$dateStr • ${setlist.songCount} Songs',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFFCBD5E1),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            ),
-            // Bottom Title & Subtitle Info
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: 12,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    songList.title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${_formatDate(songList.date)} • ${songList.songCount} Songs',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFFCBD5E1), // Light slate
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
-
-  String _formatDate(DateTime date) {
-    final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${months[date.month - 1]} ${date.day}, ${date.year}';
-  }
 }
 
-/// 4. Upcoming Services (Vertical List)
-class _UpcomingServices extends StatelessWidget {
+/// 4. Upcoming Services (Vertical List from Database)
+class _UpcomingServices extends ConsumerWidget {
   const _UpcomingServices();
 
   @override
-  Widget build(BuildContext context) {
-    final events = DummyDashboardData.upcomingServices;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final eventsAsync = ref.watch(eventsStreamProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
@@ -540,7 +658,9 @@ class _UpcomingServices extends StatelessWidget {
                 ),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  context.go('/calendar');
+                },
                 child: Text(
                   'Full Calendar',
                   style: GoogleFonts.plusJakartaSans(
@@ -553,14 +673,39 @@ class _UpcomingServices extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: events.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              return _UpcomingServiceCard(event: events[index]);
+          eventsAsync.when(
+            data: (events) {
+              if (events.isEmpty) {
+                return Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      'No upcoming services scheduled.',
+                      style: GoogleFonts.plusJakartaSans(color: AppTheme.textSlate, fontSize: 13),
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: events.length > 5 ? 5 : events.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  return _UpcomingServiceCard(event: events[index]);
+                },
+              );
             },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, __) => const SizedBox.shrink(),
           ),
         ],
       ),
@@ -576,7 +721,7 @@ class _UpcomingServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isConfirmed = event.confirmedUserIds.contains(DummyDashboardData.currentUser.id);
+    final isConfirmed = event.isConfirmed;
 
     final months = [
       'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
@@ -585,116 +730,119 @@ class _UpcomingServiceCard extends StatelessWidget {
     final monthStr = months[event.dateTime.month - 1];
     final dayStr = event.dateTime.day.toString().padLeft(2, '0');
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.cardColorDark : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: AppTheme.cardShadow,
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-          width: 1,
+    return InkWell(
+      onTap: () {
+        context.push('/calendar/${event.id}');
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isDark ? AppTheme.cardColorDark : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: AppTheme.cardShadow,
+          border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+            width: 1,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          // Left side: Date block (56x56px) with light colored background
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppTheme.primaryColor.withValues(alpha: 0.15)
-                  : const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  monthStr,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryColor,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                Text(
-                  dayStr,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          // Middle: Event Title and subtitle row with small icon
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  event.title,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 14,
-                      color: AppTheme.textSlate,
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: isDark
+                    ? AppTheme.primaryColor.withValues(alpha: 0.15)
+                    : const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    monthStr,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryColor,
+                      letterSpacing: 0.5,
                     ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        event.location,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textSlate,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  ),
+                  Text(
+                    dayStr,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryColor,
                     ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Right side: Status Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: isConfirmed
-                  ? const Color(0xFFDCFCE7) // Light green
-                  : const Color(0xFFFEF3C7), // Light amber
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              isConfirmed ? 'Confirmed' : 'Scheduled',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: isConfirmed
-                    ? const Color(0xFF15803D) // Dark green
-                    : const Color(0xFFB45309), // Dark amber
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppTheme.textSlate,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '${event.location} • ${event.startTime}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.textSlate,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: isConfirmed
+                    ? const Color(0xFFDCFCE7)
+                    : const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                isConfirmed ? 'Confirmed' : 'Scheduled',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: isConfirmed
+                      ? const Color(0xFF15803D)
+                      : const Color(0xFFB45309),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

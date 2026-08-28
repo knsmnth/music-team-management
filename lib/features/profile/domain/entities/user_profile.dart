@@ -45,27 +45,48 @@ class UserProfile {
 
   // Permission Getters
   
-  /// The ONLY role that can Create Events, set Date/Time/Location, and assign profiles to roles.
-  bool get isMusicDirector => roles.contains(TeamRole.musicDirector);
+  /// Admin account check - full access to every function with no restrictions
+  bool get isAdmin => email.trim().toLowerCase() == 'admin@church.org' || name.toLowerCase().contains('admin');
 
-  /// Worship Leader role check
-  bool get isWorshipLeader => roles.contains(TeamRole.worshipLeader);
+  /// Check if user has Pastor title
+  bool get isPastor => isAdmin || roles.contains(TeamRole.pastor);
 
-  /// Singer role check. Worship Leader is a subset of Singer, so if they are a worship leader they are also a singer.
-  bool get isSinger => roles.contains(TeamRole.singer) || roles.contains(TeamRole.worshipLeader);
+  /// Music Director title check (or Admin)
+  bool get isMusicDirector => isAdmin || roles.contains(TeamRole.musicDirector);
 
-  /// Helper to check if they have any instrumentalist role assigned.
-  bool get isInstrumentalist => roles.any((role) =>
-      role == TeamRole.guitarist ||
+  /// Worship Leader title check
+  bool get isWorshipLeader => isAdmin || roles.contains(TeamRole.worshipLeader);
+
+  /// Emcee title check
+  bool get isEmcee => isAdmin || roles.contains(TeamRole.emcee);
+
+  /// Singer title check (includes Singers, Back-up Singers, and Worship Leaders)
+  bool get isSinger => isAdmin || roles.contains(TeamRole.singer) || roles.contains(TeamRole.worshipLeader) || roles.contains(TeamRole.backUpSingers);
+
+  /// Check if profile has any assigned duty title
+  bool get hasAssignedRole => isAdmin || roles.isNotEmpty;
+
+  /// First name helper for greetings
+  String get firstName {
+    if (name.isEmpty) return 'Member';
+    return name.trim().split(' ').first;
+  }
+
+  /// Helper to check if they have any instrumentalist title assigned.
+  bool get isInstrumentalist => isAdmin || roles.any((role) =>
+      role == TeamRole.electricGuitarist ||
       role == TeamRole.acousticGuitarist ||
+      role == TeamRole.leadGuitarist ||
+      role == TeamRole.rhythmGuitarist ||
       role == TeamRole.bassist ||
       role == TeamRole.drummer ||
       role == TeamRole.keyboardist);
 
-  /// Convenience getter for Music Director permissions.
-  bool get canCreateEvents => isMusicDirector;
-  bool get canAssignRoles => isMusicDirector;
-  bool get canAddSongs => isMusicDirector || isWorshipLeader;
+  /// Convenience getters
+  bool get canCreateEvents => isAdmin || isMusicDirector;
+  bool get canAssignRoles => isAdmin || isMusicDirector;
+  bool get canAddSongs => isAdmin || isMusicDirector || isWorshipLeader;
+  bool get canCreateSetlist => isAdmin || isMusicDirector || isWorshipLeader || isSinger || isEmcee;
 
   UserProfile copyWith({
     String? id,
