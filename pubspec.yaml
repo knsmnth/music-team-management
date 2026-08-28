@@ -19,6 +19,9 @@ dependencies:
   json_annotation: ^4.8.1
   shimmer: ^3.0.0
   supabase_flutter: ^2.17.2
+  intl: ^0.20.3
+  url_launcher: ^6.2.4
+  image_picker: ^1.0.7
 
 dev_dependencies:
   flutter_test:
@@ -27,6 +30,23 @@ dev_dependencies:
   isar_generator: ^3.1.0+1
   build_runner: ^2.4.8
   json_serializable: ^6.7.1
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/images/bansay_icon_purple_padded.png"
+  adaptive_icon_background: "#DFCFFF"
+  adaptive_icon_foreground: "assets/images/bansay_adaptive_foreground.png"
+  web:
+    generate: true
+    image_path: "assets/images/bansay_icon_purple_padded.png"
+    background_color: "#DFCFFF"
+    theme_color: "#135BEC"
+
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/
+
