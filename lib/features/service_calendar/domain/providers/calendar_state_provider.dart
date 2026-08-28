@@ -1,62 +1,46 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/dummy_calendar_data.dart';
+import '../../data/repositories/event_repository_impl.dart';
+import '../entities/event.dart';
 
-/// StateProvider holding currently selected date in Calendar view
-final selectedDateProvider = StateProvider<DateTime>(
-  (ref) => DateTime(2026, 8, 2),
-);
-
-/// Provider exposing all days in current calendar view
-final calendarDaysProvider = Provider<List<DateTime>>(
-  (ref) => DummyCalendarData.calendarDays,
-);
-
-/// Provider exposing team assignments reactively based on selected date
-final eventsForDateProvider = Provider<List<DummyCalendarAssignment>>((ref) {
-  final selectedDate = ref.watch(selectedDateProvider);
-
-  // Return dynamic/modified dummy assignments depending on chosen day
-  if (selectedDate.day % 2 == 0) {
-    return DummyCalendarData.teamAssignments;
-  } else {
-    return [
-      const DummyCalendarAssignment(
-        role: 'Song Leader',
-        name: 'Jessica Taylor',
-        status: 'Confirmed',
-      ),
-      const DummyCalendarAssignment(
-        role: 'Backup Singers',
-        name: 'Alex Morgan & David Chen',
-        status: 'Confirmed',
-      ),
-      const DummyCalendarAssignment(
-        role: 'Keyboardist',
-        name: 'Unassigned',
-        status: 'Unassigned',
-        isUnassigned: true,
-      ),
-      const DummyCalendarAssignment(
-        role: 'Acoustic Guitar',
-        name: 'Michael Brown',
-        status: 'Pending',
-      ),
-      const DummyCalendarAssignment(
-        role: 'Electric Guitar',
-        name: 'Unassigned',
-        status: 'Unassigned',
-        isUnassigned: true,
-      ),
-      const DummyCalendarAssignment(
-        role: 'Bassist',
-        name: 'Sarah Jenkins',
-        status: 'Confirmed',
-      ),
-      const DummyCalendarAssignment(
-        role: 'Drummer',
-        name: 'Ryan Smith',
-        status: 'Confirmed',
-      ),
-    ];
-  }
+/// StateProvider holding currently selected month in Calendar view (normalized to 1st of month)
+final selectedCalendarMonthProvider = StateProvider<DateTime>((ref) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, 1);
 });
+
+/// StateProvider holding currently selected date in Calendar view (normalized to year, month, day)
+final selectedCalendarDateProvider = StateProvider<DateTime>((ref) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+});
+
+/// Backward compatibility alias for selected date
+final selectedDateProvider = selectedCalendarDateProvider;
+
+/// Map of normalized DateTime(year, month, day) -> List<Event> for O(1) date-cell event lookups
+final monthlyEventsMapProvider = Provider<Map<DateTime, List<Event>>>((ref) {
+  final eventsAsync = ref.watch(eventsStreamProvider);
+  return eventsAsync.when(
+    data: (events) {
+      final map = <DateTime, List<Event>>{};
+      for (final event in events) {
+        final key = DateTime(event.dateTime.year, event.dateTime.month, event.dateTime.day);
+        map.putIfAbsent(key, () => []).add(event);
+      }
+      return map;
+    },
+    loading: () => {},
+    error: (_, __) => {},
+  );
+});
+
+/// List of Event objects scheduled for the currently selected date, sorted chronologically
+final selectedDateEventsProvider = Provider<List<Event>>((ref) {
+  final selectedDate = ref.watch(selectedCalendarDateProvider);
+  final eventsMap = ref.watch(monthlyEventsMapProvider);
+  final key = DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
+  final list = List<Event>.from(eventsMap[key] ?? []);
+  list.sort((a, b) => a.startTime.compareTo(b.startTime));
+  return list;
+});
+

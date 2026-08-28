@@ -8,7 +8,10 @@ class Event {
   final String id;
   final String title;
   final DateTime dateTime;
+  final String startTime;
+  final String endTime;
   final String location;
+  final String status;
   
   /// Role assignments mapping roles to list of user profiles.
   /// Example: { TeamRole.bassist: [UserProfile], TeamRole.singer: [UserProfile, UserProfile] }
@@ -32,18 +35,25 @@ class Event {
   /// User IDs of members who have confirmed their assignment.
   final Set<String> confirmedUserIds;
 
+  /// User IDs of members who have declined / marked unavailable for their assignment.
+  final Set<String> declinedUserIds;
+
   const Event({
     required this.id,
     required this.title,
     required this.dateTime,
+    this.startTime = '9:00 AM',
+    this.endTime = '11:30 AM',
     required this.location,
+    this.status = 'Scheduled',
     required this.assignedMembers,
     this.worshipLeader,
-    required this.fastSongs,
-    required this.slowSongs,
-    required this.youtubeLinks,
-    required this.seenUserIds,
-    required this.confirmedUserIds,
+    this.fastSongs = const [],
+    this.slowSongs = const [],
+    this.youtubeLinks = const [],
+    this.seenUserIds = const {},
+    this.confirmedUserIds = const {},
+    this.declinedUserIds = const {},
   });
 
   // ==========================================
@@ -72,8 +82,39 @@ class Event {
   /// Checks if a specific user has seen the event.
   bool hasSeen(String userId) => seenUserIds.contains(userId);
 
-  /// Checks if a specific user has confirmed their assignment.
-  bool hasConfirmed(String userId) => confirmedUserIds.contains(userId);
+  /// Checks if a specific user ID or name has confirmed their assignment.
+  bool hasConfirmed(String idOrName) => confirmedUserIds.contains(idOrName);
+
+  /// Checks if a specific user ID or name has declined / marked unavailable.
+  bool hasDeclined(String idOrName) => declinedUserIds.contains(idOrName);
+
+  /// Checks if a member entity has confirmed by either ID or name.
+  bool isMemberConfirmed(UserProfile member) =>
+      confirmedUserIds.contains(member.id) || confirmedUserIds.contains(member.name);
+
+  /// Checks if a member entity has declined by either ID or name.
+  bool isMemberDeclined(UserProfile member) =>
+      declinedUserIds.contains(member.id) || declinedUserIds.contains(member.name);
+
+  /// Dynamic check whether the service is confirmed.
+  /// Returns true if status string is 'Confirmed' or if all assigned team roles are filled and none are declined.
+  bool get isConfirmed {
+    if (status.toLowerCase() == 'confirmed') return true;
+    if (assignedMembers.isNotEmpty) {
+      final hasUnassignedRole = assignedMembers.values.any((members) => members.isEmpty);
+      if (hasUnassignedRole) return false;
+      // If any assigned member has declined, service is not fully confirmed
+      final anyDeclined = assignedMembers.values
+          .expand((list) => list)
+          .any((u) => isMemberDeclined(u));
+      if (anyDeclined) return false;
+      return true;
+    }
+    return false;
+  }
+
+  /// Returns the effective display status ('Confirmed' or 'Scheduled')
+  String get effectiveStatus => isConfirmed ? 'Confirmed' : status;
 
   // ==========================================
   // CopyWith & Utility Methods
@@ -83,7 +124,10 @@ class Event {
     String? id,
     String? title,
     DateTime? dateTime,
+    String? startTime,
+    String? endTime,
     String? location,
+    String? status,
     Map<TeamRole, List<UserProfile>>? assignedMembers,
     UserProfile? worshipLeader,
     List<Song>? fastSongs,
@@ -91,12 +135,16 @@ class Event {
     List<String>? youtubeLinks,
     Set<String>? seenUserIds,
     Set<String>? confirmedUserIds,
+    Set<String>? declinedUserIds,
   }) {
     return Event(
       id: id ?? this.id,
       title: title ?? this.title,
       dateTime: dateTime ?? this.dateTime,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
       location: location ?? this.location,
+      status: status ?? this.status,
       assignedMembers: assignedMembers ?? this.assignedMembers,
       worshipLeader: worshipLeader ?? this.worshipLeader,
       fastSongs: fastSongs ?? this.fastSongs,
@@ -104,6 +152,7 @@ class Event {
       youtubeLinks: youtubeLinks ?? this.youtubeLinks,
       seenUserIds: seenUserIds ?? this.seenUserIds,
       confirmedUserIds: confirmedUserIds ?? this.confirmedUserIds,
+      declinedUserIds: declinedUserIds ?? this.declinedUserIds,
     );
   }
 
@@ -122,7 +171,8 @@ class Event {
           listEquals(slowSongs, other.slowSongs) &&
           listEquals(youtubeLinks, other.youtubeLinks) &&
           setEquals(seenUserIds, other.seenUserIds) &&
-          setEquals(confirmedUserIds, other.confirmedUserIds);
+          setEquals(confirmedUserIds, other.confirmedUserIds) &&
+          setEquals(declinedUserIds, other.declinedUserIds);
 
   @override
   int get hashCode =>
@@ -136,7 +186,8 @@ class Event {
       slowSongs.hashCode ^
       youtubeLinks.hashCode ^
       seenUserIds.hashCode ^
-      confirmedUserIds.hashCode;
+      confirmedUserIds.hashCode ^
+      declinedUserIds.hashCode;
 
   @override
   String toString() {
