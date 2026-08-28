@@ -1,0 +1,369 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../auth/domain/providers/auth_provider.dart';
+import '../../data/repositories/notification_repository_impl.dart';
+import '../../domain/entities/notification_item.dart';
+import '../../domain/providers/notification_providers.dart';
+
+class NotificationCenterModal extends ConsumerWidget {
+  const NotificationCenterModal({super.key});
+
+  static void show(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const NotificationCenterModal(),
+    );
+  }
+
+  String _formatTimestamp(DateTime dt) {
+    final now = DateTime.now();
+    final diff = now.difference(dt);
+
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays == 1) return 'Yesterday';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    return DateFormat('MMM d').format(dt);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final notificationsAsync = ref.watch(userNotificationsProvider);
+    final user = ref.watch(authProvider);
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.78,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        children: [
+          // Drag Handle
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+
+          // Header
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Notifications',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    notificationsAsync.when(
+                      data: (items) {
+                        final unread = items.where((n) => !n.isRead).length;
+                        if (unread == 0) return const SizedBox.shrink();
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '$unread new',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        );
+                      },
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, __) => const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.done_all_rounded, size: 20),
+                      tooltip: 'Mark all as read',
+                      onPressed: () async {
+                        if (user != null) {
+                          await ref.read(notificationRepositoryProvider).markAllAsRead(user.id, userName: user.name);
+                          ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+                        }
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                      tooltip: 'Clear all',
+                      onPressed: () async {
+                        if (user != null) {
+                          await ref.read(notificationRepositoryProvider).clearAllNotifications(user.id, userName: user.name);
+                          ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+                        }
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+
+          // Content List
+          Expanded(
+            child: notificationsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator.adaptive()),
+              error: (err, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Text('Error loading notifications: $err', style: GoogleFonts.plusJakartaSans(color: const Color(0xFFEF4444))),
+                ),
+              ),
+              data: (items) {
+                if (items.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.notifications_none_rounded, size: 48, color: AppTheme.textSlate),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No notifications yet',
+                          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          "You're all caught up! You'll be alerted when assigned to service events.",
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textSlate),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return _buildNotificationCard(context, ref, item, isDark);
+                  },
+                );
+              },
+            ),
+          ),
+
+          // 29-Day Auto-Expiry Footnote
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              border: Border(top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.auto_delete_outlined, size: 14, color: AppTheme.textSlate),
+                const SizedBox(width: 6),
+                Text(
+                  'Notifications automatically expire after 29 days.',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationCard(BuildContext context, WidgetRef ref, NotificationItem item, bool isDark) {
+    final isSetlist = item.type == NotificationType.setlistAction;
+    final primaryColor = isSetlist ? const Color(0xFF10B981) : AppTheme.primaryColor;
+    final iconData = isSetlist ? Icons.queue_music_rounded : Icons.event_available_rounded;
+
+    return Dismissible(
+      key: Key(item.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEF4444),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+      ),
+      onDismissed: (_) async {
+        await ref.read(notificationRepositoryProvider).deleteNotification(item.id);
+        ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+      },
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () async {
+            // Mark as read
+            if (!item.isRead) {
+              await ref.read(notificationRepositoryProvider).markAsRead(item.id);
+              ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+            }
+
+            if (context.mounted) {
+              Navigator.pop(context); // Close sheet
+              if (item.eventId != null && item.eventId!.isNotEmpty) {
+                context.push('/calendar/${item.eventId}');
+              }
+            }
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: item.isRead
+                  ? (isDark ? const Color(0xFF1E293B) : Colors.white)
+                  : (isDark ? const Color(0xFF334155).withValues(alpha: 0.5) : AppTheme.primaryColor.withValues(alpha: 0.05)),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: item.isRead
+                    ? (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
+                    : primaryColor.withValues(alpha: 0.4),
+                width: item.isRead ? 1.0 : 1.5,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Icon Badge
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(iconData, color: primaryColor, size: 22),
+                ),
+                const SizedBox(width: 12),
+
+                // Text Content
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            _formatTimestamp(item.createdAt),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              color: AppTheme.textSlate,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.message,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                          height: 1.3,
+                        ),
+                      ),
+                      if (item.eventId != null && item.eventId!.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Text(
+                              isSetlist ? 'Open Setlist →' : 'View Service Event →',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                // Delete Button & Unread Indicator
+                Column(
+                  children: [
+                    if (!item.isRead)
+                      Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.only(bottom: 6),
+                        decoration: BoxDecoration(
+                          color: primaryColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 16, color: AppTheme.textSlate),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      tooltip: 'Delete notification',
+                      onPressed: () async {
+                        await ref.read(notificationRepositoryProvider).deleteNotification(item.id);
+                        ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
