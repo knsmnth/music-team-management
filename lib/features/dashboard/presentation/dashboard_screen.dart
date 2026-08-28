@@ -7,7 +7,10 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/user_avatar_view.dart';
 import '../../auth/domain/providers/auth_provider.dart';
+import '../../notifications/domain/providers/notification_providers.dart';
+import '../../notifications/presentation/widgets/notification_center_modal.dart';
 import '../../service_calendar/data/repositories/event_repository_impl.dart';
 import '../../service_calendar/domain/entities/event.dart';
 import '../../setlists/data/repositories/setlist_repository_impl.dart';
@@ -46,34 +49,105 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-/// Top Brand Header with small transparent logo on the left above the dashboard
-class _DashboardBrandHeader extends StatelessWidget {
+/// Top Brand Header with small transparent logo on the left and Notification Bell on the right
+class _DashboardBrandHeader extends ConsumerWidget {
   const _DashboardBrandHeader();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final unreadCount = ref.watch(unreadNotificationCountProvider);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18.0, 8.0, 18.0, 4.0),
+      padding: const EdgeInsets.fromLTRB(18.0, 8.0, 14.0, 4.0),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Image.asset(
-            AppAssets.logoNoBox,
-            height: 32,
-            width: 32,
-            fit: BoxFit.contain,
+          Row(
+            children: [
+              Image.asset(
+                AppAssets.logoNoBox,
+                height: 32,
+                width: 32,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.music_note_rounded,
+                  size: 28,
+                  color: AppTheme.primaryColor,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'BANSAY',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.5,
+                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Text(
-            'BANSAY',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.5,
-              color: isDark ? AppTheme.textLight : AppTheme.textDark,
-            ),
+
+          // Notification Bell Icon with Live Unread Counter Badge
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: IconButton(
+                  icon: Icon(
+                    unreadCount > 0
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_outlined,
+                    size: 22,
+                    color: unreadCount > 0
+                        ? AppTheme.primaryColor
+                        : (isDark ? AppTheme.textLight : AppTheme.textDark),
+                  ),
+                  tooltip: 'Notifications',
+                  onPressed: () => NotificationCenterModal.show(context),
+                ),
+              ),
+              if (unreadCount > 0)
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                        width: 1.5,
+                      ),
+                    ),
+                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    child: Center(
+                      child: Text(
+                        unreadCount > 99 ? '99+' : '$unreadCount',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -139,7 +213,6 @@ class _DashboardHeader extends ConsumerWidget {
 
     final userName = user?.name ?? 'Worship Team Member';
     final firstName = user?.firstName ?? 'Member';
-    final userInitial = userName.isNotEmpty ? userName.substring(0, 1).toUpperCase() : 'W';
     final isDirector = user?.isMusicDirector == true;
     final isLeader = user?.isWorshipLeader == true;
     final isAdmin = user?.isAdmin == true;
@@ -177,22 +250,10 @@ class _DashboardHeader extends ConsumerWidget {
                       width: 2,
                     ),
                   ),
-                  child: CircleAvatar(
+                  child: UserAvatarView(
+                    avatarUrl: user?.profileImageUrl,
+                    name: userName,
                     radius: 24,
-                    backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    backgroundImage: (user?.profileImageUrl != null && user!.profileImageUrl!.isNotEmpty)
-                        ? NetworkImage(user.profileImageUrl!)
-                        : null,
-                    child: (user?.profileImageUrl == null || user!.profileImageUrl!.isEmpty)
-                        ? Text(
-                            userInitial,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                              color: AppTheme.primaryColor,
-                            ),
-                          )
-                        : null,
                   ),
                 ),
                 const SizedBox(width: 14),

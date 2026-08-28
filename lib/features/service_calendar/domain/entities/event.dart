@@ -97,24 +97,44 @@ class Event {
       declinedUserIds.contains(member.id) || declinedUserIds.contains(member.name);
 
   /// Dynamic check whether the service is confirmed.
-  /// Returns true if status string is 'Confirmed' or if all assigned team roles are filled and none are declined.
+  /// Returns true ONLY if all assigned team role members have confirmed their assignment and none have declined.
   bool get isConfirmed {
-    if (status.toLowerCase() == 'confirmed') return true;
-    if (assignedMembers.isNotEmpty) {
-      final hasUnassignedRole = assignedMembers.values.any((members) => members.isEmpty);
-      if (hasUnassignedRole) return false;
-      // If any assigned member has declined, service is not fully confirmed
-      final anyDeclined = assignedMembers.values
-          .expand((list) => list)
-          .any((u) => isMemberDeclined(u));
-      if (anyDeclined) return false;
-      return true;
-    }
-    return false;
+    if (assignedMembers.isEmpty) return false;
+    final allAssigned = assignedMembers.values.expand((list) => list).toList();
+    if (allAssigned.isEmpty) return false;
+
+    // Check that every assigned member has confirmed
+    final allConfirmed = allAssigned.every((u) => isMemberConfirmed(u));
+    if (!allConfirmed) return false;
+
+    // Ensure no member has declined
+    final anyDeclined = allAssigned.any((u) => isMemberDeclined(u));
+    if (anyDeclined) return false;
+
+    return true;
   }
 
-  /// Returns the effective display status ('Confirmed' or 'Scheduled')
-  String get effectiveStatus => isConfirmed ? 'Confirmed' : status;
+  /// Returns the effective display status:
+  /// - 'Confirmed' if all assigned members are confirmed.
+  /// - 'Action Required' if any assigned member has declined.
+  /// - 'Pending' or 'Scheduled' when role confirmations are pending.
+  String get effectiveStatus {
+    if (isConfirmed) return 'Confirmed';
+
+    final allAssigned = assignedMembers.values.expand((list) => list).toList();
+    if (allAssigned.isNotEmpty) {
+      final anyDeclined = allAssigned.any((u) => isMemberDeclined(u));
+      if (anyDeclined) return 'Action Required';
+
+      final confirmedCount = allAssigned.where((u) => isMemberConfirmed(u)).length;
+      if (confirmedCount > 0) {
+        return 'Pending ($confirmedCount/${allAssigned.length})';
+      }
+      return 'Pending';
+    }
+
+    return status.isNotEmpty && status.toLowerCase() != 'confirmed' ? status : 'Scheduled';
+  }
 
   // ==========================================
   // CopyWith & Utility Methods

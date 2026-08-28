@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/user_avatar_view.dart';
 import '../../auth/domain/providers/auth_provider.dart';
 import '../../profile/domain/entities/team_role.dart';
 import '../../profile/domain/entities/user_profile.dart';
 import '../../profile/domain/providers/profile_provider.dart';
+import '../../profile/domain/providers/team_role_provider.dart';
 import '../data/repositories/event_repository_impl.dart';
 import '../domain/entities/event.dart';
 import '../domain/providers/calendar_state_provider.dart';
@@ -59,7 +61,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
 
   void _showAddRolePicker() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final availableRoles = TeamRole.values.where((r) => !_assignments.containsKey(r)).toList();
+    final liveRoles = ref.read(allTeamRolesProvider).value ?? TeamRole.values;
+    final availableRoles = (liveRoles.where((r) => !_assignments.containsKey(r)).toList())
+      ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
 
     if (availableRoles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -255,14 +259,10 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                           tileColor: isSelected
                               ? AppTheme.primaryColor.withValues(alpha: 0.1)
                               : Colors.transparent,
-                          leading: CircleAvatar(
+                          leading: UserAvatarView(
+                            avatarUrl: member.profileImageUrl,
+                            name: member.name,
                             radius: 20,
-                            backgroundImage: member.profileImageUrl != null
-                                ? NetworkImage(member.profileImageUrl!)
-                                : null,
-                            child: member.profileImageUrl == null
-                                ? Text(member.name[0])
-                                : null,
                           ),
                           title: Text(
                             member.name,
@@ -426,6 +426,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentUser = ref.watch(authProvider);
+    ref.watch(allProfilesProvider);
 
     if (currentUser?.canCreateEvents != true) {
       return Scaffold(

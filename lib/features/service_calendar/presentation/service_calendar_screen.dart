@@ -86,8 +86,8 @@ class _CalendarHeader extends ConsumerWidget {
         return _MonthYearPickerModal(
           initialMonth: currentMonth,
           onMonthYearSelected: (selectedDate) {
-            ref.read(selectedCalendarMonthProvider.notifier).state = selectedDate;
-            ref.read(selectedCalendarDateProvider.notifier).state = selectedDate;
+            ref.read(selectedCalendarMonthProvider.notifier).state = DateTime(selectedDate.year, selectedDate.month, 1);
+            ref.read(selectedCalendarDateProvider.notifier).state = null;
           },
         );
       },
@@ -123,6 +123,7 @@ class _CalendarHeader extends ConsumerWidget {
                 onPressed: () {
                   final prevMonth = DateTime(selectedMonth.year, selectedMonth.month - 1, 1);
                   ref.read(selectedCalendarMonthProvider.notifier).state = prevMonth;
+                  ref.read(selectedCalendarDateProvider.notifier).state = null;
                 },
                 icon: Icon(
                   Icons.chevron_left_rounded,
@@ -164,6 +165,7 @@ class _CalendarHeader extends ConsumerWidget {
                 onPressed: () {
                   final nextMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 1);
                   ref.read(selectedCalendarMonthProvider.notifier).state = nextMonth;
+                  ref.read(selectedCalendarDateProvider.notifier).state = null;
                 },
                 icon: Icon(
                   Icons.chevron_right_rounded,
@@ -391,10 +393,12 @@ class _MonthCalendarGrid extends ConsumerWidget {
           // Swiped Left -> Advance to Next Month
           final nextMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 1);
           ref.read(selectedCalendarMonthProvider.notifier).state = nextMonth;
+          ref.read(selectedCalendarDateProvider.notifier).state = null;
         } else if (details.primaryVelocity! > 150) {
           // Swiped Right -> Go back to Previous Month
           final prevMonth = DateTime(selectedMonth.year, selectedMonth.month - 1, 1);
           ref.read(selectedCalendarMonthProvider.notifier).state = prevMonth;
+          ref.read(selectedCalendarDateProvider.notifier).state = null;
         }
       },
       child: AnimatedSwitcher(
@@ -466,7 +470,8 @@ class _MonthCalendarGrid extends ConsumerWidget {
               final dayNum = index - leadingPaddingDays + 1;
               final cellDate = DateTime(selectedMonth.year, selectedMonth.month, dayNum);
 
-              final isSelected = selectedDate.year == cellDate.year &&
+              final isSelected = selectedDate != null &&
+                  selectedDate.year == cellDate.year &&
                   selectedDate.month == cellDate.month &&
                   selectedDate.day == cellDate.day;
 
@@ -570,9 +575,23 @@ class _HourlyTimelineView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedMonth = ref.watch(selectedCalendarMonthProvider);
     final selectedDate = ref.watch(selectedCalendarDateProvider);
     final events = ref.watch(selectedDateEventsProvider);
     final currentUser = ref.watch(authProvider);
+
+    // If no date is selected in the currently viewed month, show Month Overview / Prompt
+    if (selectedDate == null ||
+        selectedDate.year != selectedMonth.year ||
+        selectedDate.month != selectedMonth.month) {
+      return _buildNoDateSelectedState(
+        context,
+        ref,
+        selectedMonth,
+        currentUser?.canCreateEvents == true,
+        isDark,
+      );
+    }
 
     final dateFormatted = DateFormat('EEEE, MMMM d, yyyy').format(selectedDate);
 
@@ -633,6 +652,148 @@ class _HourlyTimelineView extends ConsumerWidget {
           else
             ...events.map((event) => _buildHourlyEventCard(context, ref, event, isDark)),
 
+          const SizedBox(height: 30),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNoDateSelectedState(
+    BuildContext context,
+    WidgetRef ref,
+    DateTime selectedMonth,
+    bool canCreate,
+    bool isDark,
+  ) {
+    final monthLabel = DateFormat('MMMM yyyy').format(selectedMonth);
+    final eventsMap = ref.watch(monthlyEventsMapProvider);
+
+    // Count total services in this month
+    final monthEventsCount = eventsMap.entries.where((entry) {
+      return entry.key.year == selectedMonth.year && entry.key.month == selectedMonth.month;
+    }).fold<int>(0, (sum, entry) => sum + entry.value.length);
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Schedule Overview',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSlate,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    monthLabel,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$monthEventsCount ${monthEventsCount == 1 ? 'Service' : 'Services'}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primaryColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.cardColorDark : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              ),
+              boxShadow: AppTheme.cardShadow,
+            ),
+            child: Center(
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.touch_app_rounded,
+                      size: 32,
+                      color: AppTheme.primaryColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    monthEventsCount > 0
+                        ? 'Select a date in $monthLabel'
+                        : 'No services scheduled in $monthLabel',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    monthEventsCount > 0
+                        ? 'Tap any highlighted date in the calendar above to view service details and team rosters.'
+                        : 'Tap any day above to select it, or tap "+ Create Event" to schedule a service.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: AppTheme.textSlate,
+                    ),
+                  ),
+                  if (canCreate) ...[
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        context.push('/calendar/new', extra: selectedMonth);
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        'Create Event in $monthLabel',
+                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 30),
         ],
       ),

@@ -9,7 +9,8 @@ final selectedCalendarMonthProvider = StateProvider<DateTime>((ref) {
 });
 
 /// StateProvider holding currently selected date in Calendar view (normalized to year, month, day)
-final selectedCalendarDateProvider = StateProvider<DateTime>((ref) {
+/// Nullable so navigating between months only shows events when a date in the active month is clicked
+final selectedCalendarDateProvider = StateProvider<DateTime?>((ref) {
   final now = DateTime.now();
   return DateTime(now.year, now.month, now.day);
 });
@@ -37,10 +38,16 @@ final monthlyEventsMapProvider = Provider<Map<DateTime, List<Event>>>((ref) {
 /// List of Event objects scheduled for the currently selected date, sorted chronologically
 final selectedDateEventsProvider = Provider<List<Event>>((ref) {
   final selectedDate = ref.watch(selectedCalendarDateProvider);
+  final selectedMonth = ref.watch(selectedCalendarMonthProvider);
+
+  if (selectedDate == null) return [];
+  if (selectedDate.year != selectedMonth.year || selectedDate.month != selectedMonth.month) {
+    return [];
+  }
+
   final eventsMap = ref.watch(monthlyEventsMapProvider);
   final key = DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
   final list = List<Event>.from(eventsMap[key] ?? []);
   list.sort((a, b) => a.startTime.compareTo(b.startTime));
   return list;
 });
-
