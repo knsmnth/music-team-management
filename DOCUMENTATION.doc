@@ -1,0 +1,1096 @@
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+<meta charset="utf-8">
+<title>BANSAY Music Team Management Documentation</title>
+<!--[if gte mso 9]>
+<xml>
+<w:WordDocument>
+<w:View>Print</w:View>
+<w:Zoom>100</w:Zoom>
+<w:DoNotOptimizeForBrowser/>
+</w:WordDocument>
+</xml>
+<![endif]-->
+<style>
+@page {
+    size: 8.5in 11.0in;
+    margin: 1.0in 1.0in 1.0in 1.0in;
+}
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #1E293B;
+    background: #FFFFFF;
+}
+</style>
+</head>
+<body>
+<h1 style="color:#135BEC; font-size:24pt; border-bottom:2px solid #135BEC; padding-bottom:6pt; margin-top:24pt; font-family:Arial, sans-serif;">Music Team Management System (BANSAY)</h1>
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">Complete Application User Manual, Element Reference &amp; Iconography Catalog</h2>
+<div style="background-color:#EFF6FF; border-left:4px solid #135BEC; padding:8pt 12pt; margin:10pt 0; color:#1E40AF; font-size:10.5pt; font-style:italic;">**Blueprint Standard:** Designed in accordance with the *Documentation as Context* architectural blueprint for human users, church music teams, and AI agents in the agentic era.</div>
+<div style="background-color:#EFF6FF; border-left:4px solid #135BEC; padding:8pt 12pt; margin:10pt 0; color:#1E40AF; font-size:10.5pt; font-style:italic;">**App Version:** 1.2.0  </div>
+<div style="background-color:#EFF6FF; border-left:4px solid #135BEC; padding:8pt 12pt; margin:10pt 0; color:#1E40AF; font-size:10.5pt; font-style:italic;">**Target Framework:** Flutter (iOS, Android, Web, Desktop)  </div>
+<div style="background-color:#EFF6FF; border-left:4px solid #135BEC; padding:8pt 12pt; margin:10pt 0; color:#1E40AF; font-size:10.5pt; font-style:italic;">**Backend &amp; Database:** Supabase PostgreSQL + Realtime Streams  </div>
+<div style="background-color:#EFF6FF; border-left:4px solid #135BEC; padding:8pt 12pt; margin:10pt 0; color:#1E40AF; font-size:10.5pt; font-style:italic;">**State Management:** Riverpod 2.x  </div>
+<div style="background-color:#EFF6FF; border-left:4px solid #135BEC; padding:8pt 12pt; margin:10pt 0; color:#1E40AF; font-size:10.5pt; font-style:italic;">**Routing Engine:** GoRouter Declarative Routing  </div>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">Table of Contents</h2>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[1.0 System Architecture &amp; Overview](#10-system-architecture--overview)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [1.1 Core Mission &amp; Purpose](#11-core-mission--purpose)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [1.2 Technology Stack](#12-technology-stack)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [1.3 System Data Flow Architecture](#13-system-data-flow-architecture)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [1.4 Core Domain Entities](#14-core-domain-entities)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[2.0 Role-Based Access Control (RBAC) &amp; Permissions](#20-role-based-access-control-rbac--permissions)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [2.1 Detailed Role Definitions](#21-detailed-role-definitions)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [2.2 Comprehensive Permissions Matrix](#22-comprehensive-permissions-matrix)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [2.3 Unassigned Role State &amp; Onboarding](#23-unassigned-role-state--onboarding)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[3.0 Global Shell &amp; Navigation Framework](#30-global-shell--navigation-framework)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [3.1 Persistent Bottom Navigation Bar](#31-persistent-bottom-navigation-bar)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [3.2 Tab Switching &amp; Navigation Stack Reset](#32-tab-switching--navigation-stack-reset)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [3.3 Global Theme System &amp; Color Palette](#33-global-theme-system--color-palette)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [3.4 Notification Center Modal &amp; 29-Day Expiry](#34-notification-center-modal--29-day-expiry)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[4.0 Authentication &amp; Onboarding Module](#40-authentication--onboarding-module)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [4.1 Landing Screen (`/landing`)](#41-landing-screen-landing)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [4.2 Sign In Screen (`/login`)](#42-sign-in-screen-login)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [4.3 Create Account / Registration Screen (`/register`)](#43-create-account--registration-screen-register)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[5.0 Dashboard Screen (`/dashboard`)](#50-dashboard-screen-dashboard)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [5.1 Brand Header &amp; Live Notification Counter](#51-brand-header--live-notification-counter)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [5.2 Dynamic User Greeting Banner](#52-dynamic-user-greeting-banner)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [5.3 Unassigned Role Alert Banner](#53-unassigned-role-alert-banner)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [5.4 Quick Action Shortcuts](#54-quick-action-shortcuts)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [5.5 Recent Song Lists Carousel](#55-recent-song-lists-carousel)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [5.6 Upcoming Services List](#56-upcoming-services-list)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[6.0 Song Library &amp; ChordPro Engine (`/songs`)](#60-song-library--chordpro-engine-songs)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.1 Song Library Navigation &amp; Header](#61-song-library-navigation--header)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.2 Live Search Bar &amp; Clear Action](#62-live-search-bar--clear-action)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.3 Library Mode Switcher (Local vs Online)](#63-library-mode-switcher-local-vs-online)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.4 Genre &amp; Category Filter Chips](#64-genre--category-filter-chips)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.5 Interactive A-Z Alphabet Scroll Indexer](#65-interactive-a-z-alphabet-scroll-indexer)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.6 Song Card Anatomy &amp; Action Buttons](#66-song-card-anatomy--action-buttons)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.7 Song Details Screen (`/songs/:songId`)](#67-song-details-screen-songssongid)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.8 Key Transposition Engine](#68-key-transposition-engine)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.9 ChordPro Syntax &amp; Interactive Viewer](#69-chordpro-syntax--interactive-viewer)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.10 Add / Edit Song Screen (`/songs/new` &amp; `/songs/:songId/edit`)](#610-add--edit-song-screen-songsnew--songssongidedit)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [6.11 Docked Quick Chord Diatonic Toolbar](#611-docked-quick-chord-diatonic-toolbar)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[7.0 Service Calendar &amp; Scheduling Engine (`/calendar`)](#70-service-calendar--scheduling-engine-calendar)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.1 Service Calendar Layout &amp; Header](#71-service-calendar-layout--header)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.2 Month &amp; Year Jump Picker Modal](#72-month--year-jump-picker-modal)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.3 7-Column Interactive Month Calendar Grid](#73-7-column-interactive-month-calendar-grid)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.4 Hourly Timeline Day View](#74-hourly-timeline-day-view)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.5 Create Service Event Screen (`/calendar/new`)](#75-create-service-event-screen-calendarnew)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.6 Service Details Page (`/calendar/:eventId`)](#76-service-details-page-calendareventid)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.7 Music Director Roster Editor Modal](#77-music-director-roster-editor-modal)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.8 Member Availability Confirmation Actions](#78-member-availability-confirmation-actions)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [7.9 Complete Service &amp; Schedule Archiving](#79-complete-service--schedule-archiving)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[8.0 Setlist Management &amp; Worship Leading (`/setlists`)](#80-setlist-management--worship-leading-setlists)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.1 Setlist Builder Screen (`/calendar/:eventId/setlist` &amp; `/setlists/new`)](#81-setlist-builder-screen-calendareventidsetlist--setlistsnew)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.2 YouTube Video &amp; Reference Audio Scraper](#82-youtube-video--reference-audio-scraper)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.3 Dynamic Categorization (Fast, Slow, Offering, Custom)](#83-dynamic-categorization-fast-slow-offering-custom)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.4 All Setlists Gallery Screen (`/setlists`)](#84-all-setlists-gallery-screen-setlists)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.5 Setlist Details Page (`/setlists/:setlistId`)](#85-setlist-details-page-setlistssetlistid)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.6 Team Views History Audit Log](#86-team-views-history-audit-log)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.7 Emcee Opening Song Selector](#87-emcee-opening-song-selector)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [8.8 Worship Leader 48-Hour Deadline Alert](#88-worship-leader-48-hour-deadline-alert)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[9.0 Profile, Member Management &amp; Settings (`/profile`)](#90-profile-member-management--settings-profile)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.1 Profile Header &amp; Avatar Editor](#91-profile-header--avatar-editor)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.2 Interactive Crop &amp; Zoom Avatar Modal](#92-interactive-crop--zoom-avatar-modal)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.3 Assigned Duty Badges](#93-assigned-duty-badges)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.4 Music Director Member Duty Assignment Panel](#94-music-director-member-duty-assignment-panel)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.5 Custom Team Role Creation &amp; Management Panel](#95-custom-team-role-creation--management-panel)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.6 Account Settings &amp; Password Management](#96-account-settings--password-management)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.7 App Status &amp; Feedback Email Reporting](#97-app-status--feedback-email-reporting)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [9.8 Sign Out Action &amp; Session Termination](#98-sign-out-action--session-termination)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[10.0 Step-by-Step Practical Tutorials](#100-step-by-step-practical-tutorials)</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 1: Registering an Account and Setting Up Your Profile](#tutorial-1-registering-an-account-and-setting-up-your-profile)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 2: Searching Songs, Transposing Keys, and Saving to Local Library](#tutorial-2-searching-songs-transposing-keys-and-saving-to-local-library)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 3: Creating and Formatting a Custom ChordPro Song Sheet](#tutorial-3-creating-and-formatting-a-custom-chordpro-song-sheet)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 4: Scheduling a Church Service and Building a Team Roster](#tutorial-4-scheduling-a-church-service-and-building-a-team-roster)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 5: Responding to Service Invitations (Available vs Unavailable)](#tutorial-5-responding-to-service-invitations-available-vs-unavailable)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 6: Building a Fast/Slow Worship Setlist with YouTube Links](#tutorial-6-building-a-fastslow-worship-setlist-with-youtube-links)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 7: Managing Custom Church Duties and Departmental Roles](#tutorial-7-managing-custom-church-duties-and-departmental-roles)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - [Tutorial 8: Auditing Setlist Views and Reassigning Unavailable Members](#tutorial-8-auditing-setlist-views-and-reassigning-unavailable-members)</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[11.0 Iconography &amp; Interactive UI Component Catalog](#110-iconography--interactive-ui-component-catalog)</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">[12.0 Troubleshooting, FAQs &amp; Developer Reference](#120-troubleshooting-faqs--developer-reference)</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">1.0 System Architecture &amp; Overview</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">1.1 Core Mission &amp; Purpose</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">**BANSAY (Music Team Management)** is an enterprise-grade mobile and desktop application specifically engineered for church worship ministries, music directors, worship leaders, band musicians, singers, emcees, and media technicians. </p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The system resolves common church operational bottlenecks:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **Setlist Deadlines &amp; Song Preparation:** Centralizing chord sheets, dynamic key transpositions, and reference audio/video recordings in one unified workspace.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **Roster Scheduling &amp; Member Availability:** Providing a visual calendar where musicians can respond with one tap (`Available` / `Unavailable`), alerting directors if emergency replacements are needed.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Song Library &amp; ChordPro Formatting:** Supporting both local offline-cached song sheets and real-time online catalog searches with pinch-to-zoom lyrics and chord placement.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">1.2 Technology Stack</h3>
+<table style="width:100%; border-collapse:collapse; margin:14pt 0; font-size:10pt;">
+<thead><tr style="background-color:#135BEC; color:#FFFFFF;">
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Layer</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Technologies Used</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Description</th>
+</tr></thead><tbody>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Frontend Framework**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Flutter 3.x / Dart 3.x</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Cross-platform native application for iOS, Android, Web, and Desktop.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**State Management**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Flutter Riverpod 2.x</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Reactive dependency injection, asynchronous streams, and auto-disposing state providers.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Navigation &amp; Routing**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">GoRouter 14.x</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Declarative URL-based routing supporting `StatefulShellRoute.indexedStack` for bottom tab persistence.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Backend &amp; Realtime**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Supabase (PostgreSQL 15)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Relational database, user authentication (JWT), storage buckets, and realtime webhooks.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Local Cache**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Isar Database / SharedPreferences</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Offline song library caching and fast initial screen rendering.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Design System**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Google Fonts (Plus Jakarta Sans)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Curated dark/light theme tokens, glassmorphism, and accessible color contrast.</td>
+</tr>
+</tbody></table>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">1.3 System Data Flow Architecture</h3>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">+-------------------------------------------------------------------------------+
+|                             FLUTTER CLIENT UI                                 |
+|  [Dashboard]      [Song Library]      [Service Calendar]      [Profile Page]  |
++-------------------------------------------------------------------------------+
+                                        |
+                                        v
++-------------------------------------------------------------------------------+
+|                       RIVERPOD REACTIVE PROVIDER LAYER                        |
+|  authProvider   allSongsProvider   eventsStreamProvider   allSetlistsProvider |
++-------------------------------------------------------------------------------+
+         |                              |                              |
+         v                              v                              v
++------------------+          +-------------------+          +------------------+
+| Supabase Auth    |          | Song Repositories |          | Event &amp; Setlists |
+| (JWT Sessions)   |          | (Remote + Cache)  |          | (PostgreSQL RLS) |
++------------------+          +-------------------+          +------------------+
+                                        |
+                                        v
++-------------------------------------------------------------------------------+
+|                             SUPABASE BACKEND                                  |
+|   `user_profiles`     `songs`     `events`     `setlists`     `notifications` |
++-------------------------------------------------------------------------------+</pre>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">1.4 Core Domain Entities</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **`UserProfile`:** Contains `id`, `name`, `email`, `roles` (`Set&lt;TeamRole&gt;`), `profileImageUrl`, and administrative flags (`isAdmin`, `isMusicDirector`, `isWorshipLeader`, `isEmcee`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **`Song`:** Contains `id`, `title`, `artist`, `originalKey`, `genre`, `bpm`, `timeSignature`, `ccliNumber`, `content` (ChordPro formatted string), `thumbnailUrl`, and `isLocal`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **`Event`:** Contains `id`, `title`, `dateTime`, `startTime`, `endTime`, `location`, `status`, `assignedMembers` (`Map&lt;TeamRole, List&lt;UserProfile&gt;&gt;`), `confirmedUserIds`, `declinedUserIds`, and `seenUserIds`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. **`Setlist`:** Contains `id`, `title`, `eventId`, `eventTitle`, `eventDate`, `categories` (`List&lt;SetlistCategory&gt;`), `videoAttachments` (`List&lt;SetlistVideoAttachment&gt;`), `viewers` (`List&lt;SetlistViewer&gt;`), and `status`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. **`NotificationItem`:** Contains `id`, `userId`, `title`, `message`, `type` (`eventInvite`, `setlistAction`), `eventId`, `isRead`, and `createdAt`.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">2.0 Role-Based Access Control (RBAC) &amp; Permissions</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">2.1 Detailed Role Definitions</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The application uses a hybrid role-permission model where users can have multiple simultaneous duty positions:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Music Director (`music_director`):** Overall ministry leader. Has full administrative access to schedule services, create/edit rosters, reassign unavailable members, manage available team roles, and build setlists.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**System Admin (`isAdmin: true`):** Platform administrator. Can manage system-wide settings, user roles, and database integrity.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Worship Leader (`worship_leader`):** Front-line service leader. Responsible for creating and updating service setlists, selecting fast and slow worship songs, and attaching reference YouTube recordings before the 48-hour deadline.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Emcee (`emcee`):** Master of Ceremonies / Service Host. Can select and attach an Emcee Opening Song to the setlist and view duty assignments.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Vocalists (`singer`, `back_up_singers`):** Lead and harmony singers. Can view setlists, transpose song keys, and mark availability.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Musicians &amp; Band (`drummer`, `acoustic_guitarist`, `electric_guitarist`, `lead_guitarist`, `rhythm_guitarist`, `bassist`, `keyboardist`):** Band members who practice with attached chord sheets and YouTube recordings.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Tech &amp; Media (`media_operator`):** Slide and projection operators who access song lyrics and service order.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Departmental Roles (`challenge_and_offering`, `offertory_presentation`, custom roles):** Special duty positions assigned to ministry groups (Youth, Men&#x27;s, Women&#x27;s, Young Adults).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**General Member (`member`):** New registered users who have not yet been assigned a specific ministry duty.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">2.2 Comprehensive Permissions Matrix</h3>
+<table style="width:100%; border-collapse:collapse; margin:14pt 0; font-size:10pt;">
+<thead><tr style="background-color:#135BEC; color:#FFFFFF;">
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Feature / Action</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Music Director</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">System Admin</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Worship Leader</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Emcee</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Band / Vocalist</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">General Member</th>
+</tr></thead><tbody>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Browse &amp; Search Songs**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Transpose Chords &amp; View ChordPro**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Create Custom Song in Library**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**View Service Calendar**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Full Access</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Create Service Event**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Edit Team Roster &amp; Reassign Roles**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Mark Personal Availability**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">N/A</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Create / Edit Service Setlists**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Attach Reference YouTube Videos**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Pick Emcee Opening Song**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Delete Setlist**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Creator Only</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Assign Member Duties**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Add / Delete Custom Team Roles**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**Complete &amp; Archive Service**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Granted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Restricted</td>
+</tr>
+</tbody></table>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">2.3 Unassigned Role State &amp; Onboarding</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">When a new user registers an account, their account enters the **Unassigned Role State**.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. They immediately have full access to search the **Song Library**, practice chords, and create personal custom songs.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. A prominent yellow banner appears on the **Dashboard** and **Calendar** informing them:</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   &gt; *&quot;Welcome! You have access to the Song Library. An Admin or Music Director will assign your team role soon to unlock calendar &amp; setlists.&quot;*</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. Once a Music Director assigns one or more duties in the **Member Duties Panel**, the user&#x27;s role badges update instantly across all screens.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">3.0 Global Shell &amp; Navigation Framework</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">3.1 Persistent Bottom Navigation Bar</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The application utilizes GoRouter&#x27;s `StatefulShellRoute.indexedStack` wrapped inside `MainScaffoldWithNavBar`. This ensures that scroll positions, search queries, and transpositions are preserved when switching between main tabs.</p>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">+-----------------------------------------------------------------------------------+
+|                                 ACTIVE PAGE VIEW                                  |
+|                                                                                   |
++-----------------------------------------------------------------------------------+
+|  [ (o) Dashboard ]    [ ( ) Songs ]    [ ( ) Calendar ]    [ ( ) Profile ]        |
++-----------------------------------------------------------------------------------+</pre>
+<h4 style="color:#334155; font-size:12pt; margin-top:10pt; font-family:Arial, sans-serif;">Navigation Destinations:</h4>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **Dashboard (`/dashboard`):**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Inactive Icon: `Icons.dashboard_outlined`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Active Icon: `Icons.dashboard` (Tinted with Primary Blue `#135BEC`)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Label: `Dashboard`</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **Songs (`/songs`):**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Inactive Icon: `Icons.music_note_outlined`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Active Icon: `Icons.music_note` (Tinted with Primary Blue `#135BEC`)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Label: `Songs`</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Calendar (`/calendar`):**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Inactive Icon: `Icons.calendar_today_outlined`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Active Icon: `Icons.calendar_today` (Tinted with Primary Blue `#135BEC`)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Label: `Calendar`</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. **Profile (`/profile`):**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Inactive Icon: `Icons.person_outline`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Active Icon: `Icons.person` (Tinted with Primary Blue `#135BEC`)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Label: `Profile`</p>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">3.2 Tab Switching &amp; Navigation Stack Reset</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Single Tap on Different Tab:** Instantly switches the visible branch while preserving previous state.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Double Tap on Active Tab:** Triggers `initialLocation: true` on `goBranch()`, resetting the tab&#x27;s navigation stack back to its root screen (e.g. popping any open sub-screens).</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">3.3 Global Theme System &amp; Color Palette</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The app supports seamless Light and Dark modes:</p>
+<table style="width:100%; border-collapse:collapse; margin:14pt 0; font-size:10pt;">
+<thead><tr style="background-color:#135BEC; color:#FFFFFF;">
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Token Name</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Light Mode Value</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Dark Mode Value</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Usage Context</th>
+</tr></thead><tbody>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`primaryColor`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#135BEC` (Royal Blue)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#135BEC` (Royal Blue)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Action buttons, active tabs, key badges, chord highlights.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`backgroundColor`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#F8FAFC` (Slate 50)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#0B1326` (Midnight Navy)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Root scaffold background canvas.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`cardColor`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#FFFFFF` (Pure White)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#1E293B` (Slate 800)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Surface cards, dialogs, bottom sheets, form cards.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`textPrimary`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#0F172A` (Slate 900)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#F8FAFC` (Slate 50)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Main headings, song titles, user full names.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`textSecondary`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#64748B` (Slate 500)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#94A3B8` (Slate 400)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Subtitles, artists, timestamps, metadata labels.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`successColor`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#10B981` (Emerald)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#10B981` (Emerald)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Confirmed service pills, available status, save snackbars.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`warningColor`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#F59E0B` (Amber)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#F59E0B` (Amber)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Scheduled service status, pending roles, BPM tags.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">**`dangerColor`**</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#EF4444` (Rose Red)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`#EF4444` (Rose Red)</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Unavailable members, delete actions, deadline warnings.</td>
+</tr>
+</tbody></table>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">3.4 Notification Center Modal &amp; 29-Day Expiry</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Triggered by tapping the **Notification Bell Icon** in the top brand header.</p>
+<h4 style="color:#334155; font-size:12pt; margin-top:10pt; font-family:Arial, sans-serif;">UI Elements &amp; Actions:</h4>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Unread Counter Badge:** Displays the exact count of unread alerts (or `99+` if greater than 99).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Header Title:** `Notifications` with red `$unread new` badge.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Mark All as Read Button (`Icons.done_all_rounded`):** Updates all user notifications to `isRead: true`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Clear All Button (`Icons.delete_sweep_outlined`):** Permanently removes all notifications for the active user.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Notification Item Card:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Setlist Alert Icon (`Icons.queue_music_rounded`):* Displayed in emerald green for setlist assignments.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Service Event Icon (`Icons.event_available_rounded`):* Displayed in royal blue for calendar service invites.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Title &amp; Timestamp:* Formatted as `Just now`, `Xm ago`, `Xh ago`, `Yesterday`, or `MMM d`.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Swipe-to-Dismiss:* Swiping right-to-left reveals a red background with `Icons.delete_outline_rounded` to delete.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Tap Action:* Automatically marks notification as read, closes the bottom sheet, and navigates directly to the linked Service Event (`/calendar/:eventId`).</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**29-Day Expiry Footnote:** A bottom note stating: `&quot;Notifications automatically expire after 29 days.&quot;`</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">4.0 Authentication &amp; Onboarding Module</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">4.1 Landing Screen (`/landing`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The initial public entry point when the user is unauthenticated.</p>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">+-------------------------------------------------------------+
+|                          [BANSAY LOGO]                      |
+|                     Music Team Management                   |
+|  Streamlining Church Worship Services, Setlists &amp; Rosters   |
+|                                                             |
+|  +-------------------------------------------------------+  |
+|  | [Song Icon]  Song Library &amp; Lyrics                    |  |
+|  | Search chords, YouTube links &amp; transposed song sheets |  |
+|  +-------------------------------------------------------+  |
+|  | [Cal Icon]   Service Scheduling                       |  |
+|  | Track member availability &amp; setlist deadlines         |  |
+|  +-------------------------------------------------------+  |
+|  | [Group Icon] Role Assignments                         |  |
+|  | Assign Emcees, Vocalists, Band &amp; Offertory            |  |
+|  +-------------------------------------------------------+  |
+|                                                             |
+|  [================ Create New Account ================]    |
+|  [----------- I already have an account (Sign In) -----]    |
++-------------------------------------------------------------+</pre>
+<h4 style="color:#334155; font-size:12pt; margin-top:10pt; font-family:Arial, sans-serif;">Elements &amp; Interactive Triggers:</h4>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **Hero App Logo:** Transparent brand logo asset (`AppAssets.logoTextNoBox`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **App Headline &amp; Subtitle:** Typography using `GoogleFonts.plusJakartaSans`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Feature Highlight Cards:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Song Library &amp; Lyrics Card:* Blue icon badge (`Icons.my_library_music_rounded`).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Service Scheduling Card:* Emerald green icon badge (`Icons.calendar_month_rounded`).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Role Assignments Card:* Purple icon badge (`Icons.groups_rounded`).</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. **Primary Action Button (&quot;Create New Account&quot;):** Routes to `/register`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. **Secondary Action Button (&quot;I already have an account (Sign In)&quot;):** Routes to `/login`.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">4.2 Sign In Screen (`/login`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">A centered glassmorphic login card with backdrop blur.</p>
+<h4 style="color:#334155; font-size:12pt; margin-top:10pt; font-family:Arial, sans-serif;">Elements &amp; Validation Rules:</h4>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **App Title &amp; Subtitle:** `&quot;Worship Team Portal&quot;` — `&quot;Sign in to manage setlists, songs &amp; schedules&quot;`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **Error Banner:** Appears conditionally when authentication fails with `Icons.error_outline_rounded` and descriptive error text.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Email Address Field:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Prefix Icon: `Icons.mail_outline_rounded`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Hint: `e.g. alex@church.org`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Validator: Must not be empty, must contain `@` and `.`.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. **Password Field:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Prefix Icon: `Icons.lock_outline_rounded`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Suffix Icon: Visibility toggle (`Icons.visibility_outlined` / `Icons.visibility_off_outlined`)</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Validator: Must be at least 4 characters.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. **Forgot Password Link:** Displays a floating SnackBar informing the user: `&quot;Contact your Music Director or Admin to reset your password.&quot;`</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">6. **Sign In Button:** Triggers `ref.read(authProvider.notifier).login()`. Displays a `CircularProgressIndicator` while loading.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">7. **Sign Up Redirect Link:** Tapping `&quot;Sign Up&quot;` routes to `/register`.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">4.3 Create Account / Registration Screen (`/register`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Screen designed for church members registering their account.</p>
+<h4 style="color:#334155; font-size:12pt; margin-top:10pt; font-family:Arial, sans-serif;">Elements &amp; Validation Rules:</h4>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **Back Button (`Icons.arrow_back_rounded`):** Returns to previous screen.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **First Name &amp; Last Name Split Row:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Text capitalization set to `TextCapitalization.words`.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Prefix Icon: `Icons.person_outline`.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Validator: Required fields.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Email Address Field:** Validated for church email format.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. **Password &amp; Confirm Password Fields:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Secure text entry with independent visibility toggles.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Validator: Minimum 6 characters. Confirm password must strictly match password.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. **Complete Registration Button:** Registers user in Supabase Auth, initializes profile record in `user_profiles`, and automatically navigates to `/dashboard`.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">5.0 Dashboard Screen (`/dashboard`)</h2>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The central command hub of the application.</p>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">+-------------------------------------------------------------------------------+
+| (o) BANSAY                                                      [Bell Badge]  |
+| +---------------------------------------------------------------------------+ |
+| | [Avatar] Good morning, Alex!                                              | |
+| |          Alex Morgan  [ Director ]                                        | |
+| +---------------------------------------------------------------------------+ |
+| [!] Unassigned Role Notice (Displayed only if no duty assigned)             | |
+|                                                                               |
+| +-----------------------------+   +-----------------------------+             |
+| | [++] Create Setlist         |   | [M] Browse Library          |             |
+| |      Build song list        |   |     Explore songs           |             |
+| +-----------------------------+   +-----------------------------+             |
+|                                                                               |
+| Recent Song Lists                                                  [View All] |
+| [Card: Sunday Praise (5 Songs)]  [Card: Youth Night (4 Songs)]   ---&gt;         |
+|                                                                               |
+| Upcoming Services                                            [Full Calendar]  |
+| [JAN 25]  Sunday Morning Worship • 9:00 AM                     [ Confirmed ]  |
+| [FEB 01]  Midweek Prayer &amp; Worship • 7:00 PM                   [ Scheduled ]  |
++-------------------------------------------------------------------------------+</pre>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">5.1 Brand Header &amp; Live Notification Counter</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Brand Identity:** Left-aligned `BANSAY` logo with letter spacing.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Notification Bell Icon (`Icons.notifications_active_rounded` / `Icons.notifications_outlined`):** Displays real-time unread counter badge. Tapping opens the `NotificationCenterModal`.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">5.2 Dynamic User Greeting Banner</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Time-Aware Greeting:** Computed dynamically:</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - `04:00 - 11:59`: `&quot;Good morning, [First Name]!&quot;`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - `12:00 - 16:59`: `&quot;Good afternoon, [First Name]!&quot;`</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - `17:00 - 03:59`: `&quot;Good evening, [First Name]!&quot;`</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Synced User Avatar:** Uses `UserAvatarView` with cached network image fallback to user initials.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Role Badge:** Displays highest permission: `Admin` (Purple), `Director` (Blue), `Leader` (Green), or `Member` (Slate).</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">5.3 Unassigned Role Alert Banner</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Rendered conditionally if `user.hasAssignedRole == false`. Warns the user that calendar and setlist tools are locked until an Admin assigns their duty.</p>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">5.4 Quick Action Shortcuts</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **&quot;Create Setlist&quot;:** Icon `Icons.playlist_add_rounded`. Checks permission; routes to `/setlists/new`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **&quot;Browse Library&quot;:** Icon `Icons.library_music_rounded`. Switches active bottom navigation tab to `/songs`.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">5.5 Recent Song Lists Carousel</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Horizontal Scrolling List:** Displays up to 10 recently updated church setlists.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Card Structure:** 16:9 ratio card with cover image overlay, status badge (`Ready` vs `Building`), setlist title, formatted event date, and total song count.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;View All&quot; Button:** Routes to the `/setlists` gallery screen.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">5.6 Upcoming Services List</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Vertical Feed:** Real-time database stream of upcoming church services.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Service Card Anatomy:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Date Block:* Month abbreviation (`JAN`, `FEB`) stacked above 2-digit day number (`25`).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Service Details:* Event title, Sanctuary/Location, Start Time.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Confirmation Badge:* `Confirmed` (Emerald Green) or `Scheduled` (Amber).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Tap Action:* Routes directly to Service Details (`/calendar/:eventId`).</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;Full Calendar&quot; Button:** Switches bottom navigation tab to `/calendar`.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">6.0 Song Library &amp; ChordPro Engine (`/songs`)</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.1 Song Library Navigation &amp; Header</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Screen Title:** `Song Library` with icon `Icons.library_music_rounded`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Top Add Song Button (`Icons.add_circle_outline_rounded`):** Directly opens `/songs/new` to create a custom song sheet.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.2 Live Search Bar &amp; Clear Action</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Interactive Search:** Instant debounced filtering against song title, artist, genre, or lyrics content.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Clear Button (`Icons.close_rounded`):** Appears when text is typed; clears query with one tap.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.3 Library Mode Switcher (Local vs Online)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">A custom animated segmented toggle control:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **&quot;My Song Library&quot; (Bookmark Icon):** Displays songs saved to the local church database and device cache.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **&quot;Online Search&quot; (Globe Icon):** Searches the cloud music database and online catalog with infinite scrolling pagination.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.4 Genre &amp; Category Filter Chips</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Horizontal scrollable list: `All`, `Worship`, `Praise`, `Grace`, `Acoustic`, `Rock`, `Hymn`, `Gospel`, `Contemporary`.</p>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.5 Interactive A-Z Alphabet Scroll Indexer</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Located on the right edge of the screen:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Displays `A` through `Z` plus `#` for numbers/symbols.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Scrubbing / Tapping Action:** Smoothly scrolls the song list directly to songs starting with the selected letter.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.6 Song Card Anatomy &amp; Action Buttons</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Thumbnail Image:** Cover artwork or music note placeholder.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Title &amp; Artist:** Bold title with secondary artist text.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Genre &amp; BPM Pills:** Small badges indicating style (e.g. `Worship`, `72 BPM`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Key Badge:** High-contrast pill showing original key (e.g. `KEY: C`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**In-Library Indicator (`Icons.check_circle_rounded`):** Confirms song is saved locally. Includes trash icon (`Icons.delete_outline_rounded`) to remove.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Add Button (`Icons.add_rounded`):** For online songs; downloads and saves song sheet to church library.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.7 Song Details Screen (`/songs/:songId`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Fullscreen song sheet reader.</p>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">+-------------------------------------------------------------+
+| [&lt; Back]                     Song Details      [Edit] [Del] |
+|                                                             |
+| Way Maker                                                   |
+| Sinach / Leeland                                            |
+| [Key: C]  [Worship]  [68 BPM]  [4/4 Time]  [CCLI #7115744]  |
+|                                                             |
+| +---------------------------------------------------------+ |
+| | Key Transposer                                          | |
+| | Original: C | Shift: +2 semitones   [-] [ D ] [+] [Rst] | |
+| +---------------------------------------------------------+ |
+|                                                             |
+| Lyrics &amp; Chords (ChordPro)                  [+2 semitones]  |
+| +---------------------------------------------------------+ |
+| | [Verse 1]                                               | |
+| |      D                     A                            | |
+| | You are here, moving in our midst                       | |
+| |             Bm                     G                    | |
+| | I worship You,        I worship You                     | |
+| +---------------------------------------------------------+ |
+|                                                             |
+| [================== In Your Song Library =================] |
++-------------------------------------------------------------+</pre>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.8 Key Transposition Engine</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The reactive transposition engine uses the mathematical chromatic circle:</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">`C -&gt; C# -&gt; D -&gt; Eb -&gt; E -&gt; F -&gt; F# -&gt; G -&gt; Ab -&gt; A -&gt; Bb -&gt; B`</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Minus Button (`Icons.remove_rounded`):** Decrements pitch by 1 semitone (-1).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Plus Button (`Icons.add_rounded`):** Increments pitch by 1 semitone (+1).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Reset Button (`Icons.refresh_rounded`):** Reverts transposition back to 0 (Original Key).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Intelligent Chord Preservation:** Properly transposes slash chords (e.g. `G/B` -&gt; `A/C#`), suspended chords (`Csus4`), minor 7ths (`Am7`), and flat/sharp variations.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.9 ChordPro Syntax &amp; Interactive Viewer</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The app renders standard ChordPro notation where bracketed chords `[C]` are placed directly inline with text:</p>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">[Verse 1]
+[C]Your love is amazing, [G]steady and strong
+[Am]Holding my life when the [F]journey is long</pre>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The custom `ChordProView` parser splits lines, renders chord names in bold blue font precisely aligned above the lyric syllables, and highlights section headers `[Verse]`, `[Chorus]`, `[Bridge]`.</p>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.10 Add / Edit Song Screen (`/songs/new` &amp; `/songs/:songId/edit`)</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Dual Tab Architecture:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Tab 1 (&quot;Edit ChordPro&quot;):* Form fields for Title, Artist, Key, Genre, BPM, Time Signature, CCLI #, and ChordPro code editor.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Tab 2 (&quot;Live Preview&quot;):* Real-time preview showing how chords and lyrics will render with transposition testing.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Font Size Zoom Toolbar (`A-`, `14pt`, `A+`):** Adjusts editor font size from `11pt` to `32pt`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Two-Finger Pinch-to-Zoom Gesture:** Smoothly scales font size using `GestureDetector.onScaleUpdate`.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">6.11 Docked Quick Chord Diatonic Toolbar</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Docked directly above the software keyboard:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Dynamically computes the **7 diatonic chords** for the selected musical key (e.g. For Key of `G`: `[G]`, `[Am]`, `[Bm]`, `[C]`, `[D]`, `[Em]`, `[F#dim]`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Includes quick section tag chips: `[Verse]`, `[Chorus]`, `[Bridge]`, `[Intro]`, `[Outro]`, `[Tag]`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Tapping any chip inserts the token at the exact cursor position.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">7.0 Service Calendar &amp; Scheduling Engine (`/calendar`)</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.1 Service Calendar Layout &amp; Header</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Month Selector Bar:** Displays currently selected month and year (e.g. `January 2026`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Left / Right Month Chevrons (`Icons.chevron_left_rounded`, `Icons.chevron_right_rounded`):** Steps backward or forward one month.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;Today&quot; Action Button:** Instantly jumps to the current day and month.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Month-Year Dropdown Title:** Tapping opens the quick jump modal.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.2 Month &amp; Year Jump Picker Modal</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Year Stepper:** Chevron buttons to switch year.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**12-Month Grid (4x3):** Tap any month (`Jan` - `Dec`) to instantly jump the calendar.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.3 7-Column Interactive Month Calendar Grid</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Weekday Labels:** `MON`, `TUE`, `WED`, `THU`, `FRI`, `SAT`, `SUN`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Cell States:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Normal Day:* Clean number cell.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Today Cell:* Blue border and subtle background tint.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Selected Cell:* Solid royal blue fill with white text and elevation shadow.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Event Dots:* Emerald green dot for confirmed services; amber dot for scheduled services.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Swipe Gestures:** Swiping left advances to the next month; swiping right returns to the previous month.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.4 Hourly Timeline Day View</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Displays the schedule for the currently selected date:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Date Header Banner:** Formatted date string with total service count badge.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Hourly Service Card:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Status Pill:* `CONFIRMED SERVICE` (Green) or `SCHEDULED SERVICE` (Amber).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Time &amp; Duration Badge:* e.g. `9:00 AM - 11:30 AM` • `2h 30m`.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Event Title &amp; Sanctuary Location.*</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Role Fulfillment Counter:* e.g. `6/8 Roles Filled` with group icon.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *View Details Arrow Button:* Navigates to `/calendar/:eventId`.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Complete Service Button:* Allows quick service completion.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Empty State:** Illustrated prompt with `+ Schedule Service` button.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.5 Create Service Event Screen (`/calendar/new`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Restricted to **Music Directors** and **Admins**.</p>
+<h4 style="color:#334155; font-size:12pt; margin-top:10pt; font-family:Arial, sans-serif;">Form Inputs &amp; Workflow:</h4>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **Event Title Field:** e.g. `Sunday Morning Worship Service`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **Service Date Card:** Opens interactive DatePicker.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Start Time &amp; End Time Pickers:** Opens native TimePicker dialogs.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. **Location / Sanctuary Field:** e.g. `Main Sanctuary`, `Chapel B`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. **Team Role Assignment Section:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *&quot;+ Add Role&quot; Button:* Opens modal to add any duty position to the roster.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Member Selector Modal:* Shows all church profiles with avatar, assigned roles, and search.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Delete Role Icon (`Icons.remove_circle_outline_rounded`):* Removes position from roster.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">6. **Publish Button:** Saves event to Supabase, dispatches realtime notification invites to assigned members, and focuses the calendar on the newly scheduled date.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.6 Service Details Page (`/calendar/:eventId`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">The central coordination page for a scheduled worship service.</p>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">+-------------------------------------------------------------+
+| [&lt; Back]                Service Details      [Complete Svc] |
+|                                                             |
+| +---------------------------------------------------------+ |
+| | [CONFIRMED]                               9:00 AM-11:30 | |
+| | Sunday Morning Worship Service                          | |
+| | [Cal] Sunday, January 25, 2026                          | |
+| | [Pin] Main Sanctuary                                    | |
+| +---------------------------------------------------------+ |
+|                                                             |
+| Service Setlist                                [Edit Svc]   |
+| +---------------------------------------------------------+ |
+| | [YT] Reference Videos (2 Videos Attached)               | |
+| |      • Way Maker - Live Acoustic (Sinach)               | |
+| |      • Goodness of God - Bethel Music                   | |
+| +---------------------------------------------------------+ |
+| | ⚡ Fast Songs (2 Songs)                                  | |
+| |    1. This Is Amazing Grace (Key of G)                  | |
+| |    2. Alive (Key of E)                                  | |
+| | 🕊️ Slow Worship (2 Songs)                               | |
+| |    1. Goodness of God (Key of Ab)                       | |
+| |    2. Way Maker (Key of C)                              | |
+| +---------------------------------------------------------+ |
+| [ Open Full Interactive Setlist &amp; Chords ]                  |
+|                                                             |
+| Team Role Assignments                        [Edit Roster]  |
+| +---------------------------------------------------------+ |
+| | [Avatar] Worship Leader: Sarah Smith        [Confirmed] | |
+| | [Avatar] Drummer: Mark Johnson              [Confirmed] | |
+| | [Avatar] Bassist: David Lee               [Unavailable] | |
+| |          Your Availability: [Available] [Unavailable]   | |
+| +---------------------------------------------------------+ |
++-------------------------------------------------------------+</pre>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.7 Music Director Roster Editor Modal</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Accessible via `&quot;Edit Roster&quot;` on the Service Details screen:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Drag-and-Drop Reordering (`Icons.drag_handle_rounded`):** Reorder duties by dragging handles up or down.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Unavailable Member Alert:** Highlights roster entries in red/amber if a member marked unavailable, prompting the director to reassign.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;+ Add Duty Position to Roster&quot; Button:** Adds unassigned church positions.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Reassign Dialog:** Selects replacement team member.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;Save Roster Changes&quot; Button:** Commits changes and updates live schedule.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.8 Member Availability Confirmation Actions</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Assigned members see interactive response buttons directly on their duty card:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **&quot;Available&quot; Button (`Icons.check_circle_rounded`):** Turns solid green. Marks duty as `Confirmed`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **&quot;Unavailable&quot; Button (`Icons.cancel_rounded`):** Turns solid red. Marks duty as `Unavailable` and triggers warning banners for the Music Director.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">7.9 Complete Service &amp; Schedule Archiving</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;Complete Service&quot; Button (`Icons.check_circle_outline_rounded`):** Located in the app bar and timeline card.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Confirmation Dialog:** Confirms service completion. Removes the event from active schedule and archives the roster.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">8.0 Setlist Management &amp; Worship Leading (`/setlists`)</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.1 Setlist Builder Screen (`/calendar/:eventId/setlist` &amp; `/setlists/new`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">A dynamic drag-and-drop setlist creation workspace.</p>
+<h4 style="color:#334155; font-size:12pt; margin-top:10pt; font-family:Arial, sans-serif;">Core Features:</h4>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **Setlist Title Field:** Automatically synchronizes with associated calendar service title (e.g. `Sunday Morning Worship Service Song List`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **Associated Service Dropdown:** Links setlist to scheduled calendar service.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Reference Audio &amp; YouTube Videos Section:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *&quot;+ Add Link&quot; Button:* Opens YouTube metadata scraper.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Video Card:* Displays YouTube thumbnail, title, uploader, and remove button.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. **Dynamic Song Categories:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *&quot;+ Add Category&quot; Button:* Creates customized service sections (e.g. `Fast Songs`, `Slow Worship`, `Offertory Song`, `Response Hymn`) with custom emoji icons (`⚡`, `🕊️`, `📖`, `✨`, `🎸`, `🎹`, `🥁`, `🙌`, `🎵`).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Reorder Categories:* Drag categories up or down to adjust service liturgy order.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Add Song to Category Button:* Opens library search modal to insert songs.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Reorder Songs:* Drag songs within a category to change song sequence.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - *Remove Song / Delete Category Buttons.*</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. **Top &quot;Save Setlist&quot; Button:** Persists setlist to Supabase and updates Calendar, Event Details, Dashboard, and Setlist Gallery.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.2 YouTube Video &amp; Reference Audio Scraper</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Powered by `YoutubeMetadataService`:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Automatically parses video IDs from standard URLs (`youtube.com/watch?v=...`) and shortened URLs (`youtu.be/...`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Fetches official video title and high-resolution thumbnail preview (`img.youtube.com/vi/&lt;id&gt;/hqdefault.jpg`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Clicking any attached video launches native playback in YouTube or the device web browser.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.3 Dynamic Categorization (Fast, Slow, Offering, Custom)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Allows worship leaders to structure services according to church traditions:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Fast Praise Songs (`⚡`):** High-tempo opening praise.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Slow Worship Songs (`🕊️`):** Intimate prayer and worship songs.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Offertory Presentation (`📖`):** Departmental offertory special numbers.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Custom Categories:** Opening Hymn, Communion Song, Benediction.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.4 All Setlists Gallery Screen (`/setlists`)</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Fullscreen Gallery:** List of all current and past church setlists.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Rich Cover Cards:** 16:9 ratio cards with background imagery, status pill, song count, category count, and delete button (restricted to creator or Music Director/Admin).</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.5 Setlist Details Page (`/setlists/:setlistId`)</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Dedicated rehearsal view for band members and singers:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Header Banner:** Cover image, title, event date, song count.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;Team Views History&quot; Button:** Opens audit sheet showing who opened the setlist.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Reference Video List:** Instant YouTube playback links.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Categorized Song List:** Numbered songs with key badges; tapping any song opens its full transposed chord sheet.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Emcee Opening Song Display:** Dedicated section for the Emcee&#x27;s opening song.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.6 Team Views History Audit Log</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Tracks accountability across the worship ministry:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Automatically logs user ID, full name, ministry duty, profile avatar, and timestamp when a setlist is opened.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">Worship Leaders and Music Directors can open the **Team Views History Modal** to verify which musicians have reviewed the songs prior to rehearsal.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.7 Emcee Opening Song Selector</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Allows Emcees to select a distinct opening song from the library, separate from the main worship setlist.</p>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">8.8 Worship Leader 48-Hour Deadline Alert</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">A red warning alert box displayed to Worship Leaders reminding them to finalize all song selections at least 48 hours prior to service time.</p>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">9.0 Profile, Member Management &amp; Settings (`/profile`)</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.1 Profile Header &amp; Avatar Editor</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Large Avatar (`UserAvatarView`):** 104px diameter avatar with fallback initials.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Camera Badge Button (`Icons.camera_alt_rounded`):** Opens photo update modal.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Full Name &amp; Email Display.**</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.2 Interactive Crop &amp; Zoom Avatar Modal</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. **Device Gallery Picker (`ImageSource.gallery`):** Selects photo from device storage.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. **Crop &amp; Zoom Adjustment Dialog:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Circular preview mask with blue accent border.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Two-finger pinch-to-zoom and pan gesture support.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Interactive zoom slider (`1.0x` to `3.5x`).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">   - Base64 data encoding for instant profile synchronization across all devices.</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. **Preset Church Avatar Selector:** One-tap selection from church avatar presets.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.3 Assigned Duty Badges</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Displays high-contrast chips for all assigned ministry duties:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">`System Admin` (Purple)</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">`Music Director` (Blue)</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">`Worship Leader` (Emerald Green)</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">`Singer`, `Drummer`, `Bassist`, `Guitarist`, `Keyboardist`, `Emcee`, `Media Operator` (Primary Blue)</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">`Pending Duty Assignment` (Amber warning for new members)</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.4 Music Director Member Duty Assignment Panel</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">Restricted to **Music Directors** and **Admins**:</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Alphabetical Directory:** Lists all registered church members sorted alphabetically by name.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;Edit Duties&quot; Action:** Opens multi-select checkbox list of all available church roles.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Departmental Labels:** Displays departmental tags for offertory positions.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Instant Synchronization:** Saving immediately updates member permissions and roster eligibility.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.5 Custom Team Role Creation &amp; Management Panel</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**&quot;Manage Available Team Roles&quot; Modal:**</li>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - Lists all system standard roles and custom roles.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *&quot;+ Add New Role to Roster&quot; Button:* Allows creating any custom church duty (e.g. `Violinist`, `Percussionist`, `Sound Engineer`, `Usher`, `Lighting Tech`).</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *Delete Role Button (`Icons.delete_outline_rounded`):* Removes obsolete roles.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">  - *&quot;Restore Default Roles&quot; Button:* Restores factory system roles.</p>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.6 Account Settings &amp; Password Management</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Account Information Dialog:** Allows users to update their display name and view email.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Change Password Dialog:** Validates current password, new password, and confirmation password.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.7 App Status &amp; Feedback Email Reporting</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Feedback Dialog:** Allows users to select category (`Bug Report`, `Feature Request`, `Setlist Issue`, `General Feedback`), enter comments, and dispatch an email report directly to `laragakeanasamantha@gmail.com` via `url_launcher`.</li>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">9.8 Sign Out Action &amp; Session Termination</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">**Red Outlined Button (&quot;Log Out&quot;):** Icon `Icons.logout_rounded`. Terminates Supabase session, clears cache, and redirects to `/landing`.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">10.0 Step-by-Step Practical Tutorials</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 1: Registering an Account and Setting Up Your Profile</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. Open the app and tap **&quot;Create New Account&quot;** on the landing screen.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. Enter your **First Name**, **Last Name**, **Email Address**, and **Password** (minimum 6 characters).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. Tap **&quot;Complete Registration&quot;**. You will be automatically redirected to your **Dashboard**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. Tap the **Profile** tab on the bottom navigation bar.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. Tap the **Camera Icon** on your profile picture, select a photo from your gallery, pinch and adjust the zoom slider to center your face in the circle mask, and tap **&quot;Crop &amp; Save Photo&quot;**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">6. Inform your church Music Director to assign your worship duties.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 2: Searching Songs, Transposing Keys, and Saving to Local Library</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. Tap the **Songs** tab on the bottom navigation bar.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. Tap the segmented control toggle to switch from *&quot;My Song Library&quot;* to **&quot;Online Search&quot;**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. In the search bar, type the song title (e.g. `Goodness of God`) or artist name.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. Tap the song card to open the **Song Details** view.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. In the **Key Transposer** bar, tap `+` or `-` to shift the song to your preferred singing key (e.g. shift from `Key of G` up to `Key of A`). Notice how all chords in the lyrics below shift dynamically!</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">6. Tap **&quot;Add to Song Library&quot;** at the bottom of the screen. The song and your transposed key preference are now saved to your offline library.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 3: Creating and Formatting a Custom ChordPro Song Sheet</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. Navigate to the **Songs** tab and tap the **`+` Floating Action Button** (or the `+` icon in the top header).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. Enter the **Song Title** (e.g. `Walay Rason`) and **Artist** (e.g. `Victory Band`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. Select the **Original Key** (e.g. `C`), **Genre** (e.g. `Praise`), **BPM** (e.g. `128`), and **Time Signature** (e.g. `4/4`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. In the **ChordPro Code Editor**, type your lyrics. When you need to insert a chord above a word, tap the diatonic chord chip (e.g. `[C]`, `[G]`, `[Am]`, `[F]`) on the docked toolbar above your keyboard.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. Use two fingers to pinch and zoom the editor font size to your comfort level.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">6. Tap the **&quot;Live Preview&quot;** tab at the top to verify that the chords align properly above the lyrics.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">7. Tap **&quot;Save&quot;** in the top right corner.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 4: Scheduling a Church Service and Building a Team Roster</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">*(Music Director &amp; Admin Tutorial)*</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. Tap the **Calendar** tab on the bottom navigation bar.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. Tap the **`+ Create Event`** button.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. Enter the **Event Title** (e.g. `Sunday Morning Worship Service`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. Tap **Service Date** and pick the upcoming Sunday.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. Set the **Start Time** (e.g. `9:00 AM`) and **End Time** (e.g. `11:30 AM`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">6. Enter the **Location** (e.g. `Main Sanctuary`).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">7. Under *Team Role Assignments*, tap **&quot;+ Add Role&quot;** to add required positions (Worship Leader, Singer, Drummer, Bassist, Keyboardist, Media Operator).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">8. Tap each duty to open the member directory and select the assigned team members.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">9. Tap **&quot;Publish&quot;** in the top right corner. The service is published to the calendar, and invitation alerts are dispatched to all assigned members.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 5: Responding to Service Invitations (Available vs Unavailable)</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. When assigned to a service, open the app and tap the **Notification Bell** or open the **Calendar** tab.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. Select the service card to open **Service Details**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. Under *Team Role Assignments*, locate your name and duty card.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. If you can serve, tap the green **&quot;Available&quot;** button. Your status turns green as `Confirmed`.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. If you have a conflict, tap the red **&quot;Unavailable&quot;** button. Your status turns red as `Unavailable`, immediately alerting the Music Director to reassign your position.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 6: Building a Fast/Slow Worship Setlist with YouTube Links</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">*(Worship Leader Tutorial)*</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. Open the scheduled service from the **Dashboard** or **Calendar** and tap **&quot;Create Setlist&quot;** (or open **Quick Actions &gt; Create Setlist**).</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. The setlist title will automatically synchronize with the service name.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. Under *Reference Audio / YouTube Videos*, tap **&quot;+ Add Link&quot;**, paste a YouTube rehearsal URL, and tap **&quot;Attach Video&quot;**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. In the *Song Categories* section, tap **&quot;+ Add Song&quot;** under `⚡ Fast Songs` to search your library and add upbeat opening praise songs.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. Tap **&quot;+ Add Song&quot;** under `🕊️ Slow Worship` to add prayer and worship songs.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">6. If you need an offering category, tap **&quot;+ Add Category&quot;**, type `Offering Song`, pick the `📖` emoji, and add the offertory song.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">7. Drag songs up or down to reorder the service sequence.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">8. Tap **&quot;Save Setlist&quot;** in the top right corner.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 7: Managing Custom Church Duties and Departmental Roles</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">*(Music Director Tutorial)*</p>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. Open the **Profile** tab on the bottom navigation bar.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. Under *Music Director Controls*, tap **&quot;Manage Available Team Roles&quot;**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. Tap **&quot;Add New Role to Roster&quot;**, enter the custom position name (e.g. `Acoustic Violinist` or `Youth Choir Director`), and tap **&quot;Add Role&quot;**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">4. To assign members to this new role, return to the profile page and tap **&quot;Assign Team Member Duties&quot;**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">5. Find the member&#x27;s name in the alphabetical list, tap **&quot;Edit Duties&quot;**, check the new role checkbox, and tap **&quot;Save Duties&quot;**.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">Tutorial 8: Auditing Setlist Views and Reassigning Unavailable Members</h3>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">1. Open any finalized setlist from the **Dashboard** or **Gallery**.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">2. Tap the **&quot;Team Views History&quot;** button. Review the list to confirm which musicians and singers have opened and practiced the chord charts.</li>
+<li style="margin-left:20pt; margin-bottom:4pt; font-size:10.5pt; line-height:1.5;">3. If an assigned musician marked themselves `Unavailable`, open the service in the **Calendar**, tap **&quot;Edit Roster&quot;**, tap **&quot;Reassign Now&quot;** on the highlighted red card, select an available replacement musician, and tap **&quot;Save Roster Changes&quot;**.</li>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">11.0 Iconography &amp; Interactive UI Component Catalog</h2>
+<table style="width:100%; border-collapse:collapse; margin:14pt 0; font-size:10pt;">
+<thead><tr style="background-color:#135BEC; color:#FFFFFF;">
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Icon Glyph</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Material Icon Identifier</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Screen / Location</th>
+<th style="border:1px solid #CBD5E1; padding:8pt; text-align:left; font-weight:bold;">Touch Trigger / Action</th>
+</tr></thead><tbody>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🔔</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.notifications_active_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Dashboard Brand Header</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens `NotificationCenterModal` with live badge counter.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">📋</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.playlist_add_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Dashboard Quick Actions</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Navigates to Setlist Builder (`/setlists/new`).</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🎵</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.my_library_music_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Landing &amp; Navigation Bar</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens Song Library tab (`/songs`).</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">📅</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.calendar_month_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Calendar Header &amp; Pickers</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens Date Picker / Month Selector.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">👥</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.groups_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Service Cards &amp; Roster</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Displays assigned team count &amp; role breakdown.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🔍</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.search_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Song Library Search Bar</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Activates instant song query filtering.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">❌</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.close_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Search Bars &amp; Modals</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Clears text input or dismisses bottom sheet.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🔖</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.bookmark_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Library Segmented Switch</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Toggles view to Local Saved Songs.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🌐</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.travel_explore_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Library Segmented Switch</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Toggles view to Online Catalog Search.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">➕</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.add_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">FAB &amp; Header Actions</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Creates custom songs, events, categories, or roles.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">➖</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.remove_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Key Transposer Bar</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Shifts song key down by 1 semitone.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">➕</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.add_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Key Transposer Bar</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Shifts song key up by 1 semitone.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🔄</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.refresh_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Key Transposer Bar</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Resets transposition back to Original Key.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">✏️</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.edit_note_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Song &amp; Setlist Headers</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens ChordPro Editor or Setlist Builder.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🗑️</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.delete_outline_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Song Cards &amp; Gallery</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Prompts confirmation to delete song, setlist, or role.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">▶️</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.smart_display_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Service &amp; Setlist Details</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens and plays attached YouTube recording.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">☰</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.drag_handle_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Roster &amp; Setlist Builder</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Drag to reorder categories, songs, or team roles.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">✅</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.check_circle_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Roster Availability Card</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Marks member status as `Available` / `Confirmed`.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🚫</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.cancel_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Roster Availability Card</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Marks member status as `Unavailable`.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">📷</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.camera_alt_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Profile Avatar</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens Avatar Photo Picker and Crop &amp; Zoom modal.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🔒</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.lock_outline_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Login &amp; Profile Settings</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens Password Security &amp; Update dialog.</td>
+</tr>
+<tr style="background-color:#FFFFFF;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">✉️</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.bug_report_outlined`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Profile Settings</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Opens App Feedback &amp; Email Reporter.</td>
+</tr>
+<tr style="background-color:#F8FAFC;">
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">🚪</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">`Icons.logout_rounded`</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Profile Bottom Button</td>
+<td style="border:1px solid #CBD5E1; padding:7pt 8pt; vertical-align:top;">Logs out active user and clears local session.</td>
+</tr>
+</tbody></table>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<h2 style="color:#0F172A; font-size:18pt; border-bottom:1px solid #CBD5E1; padding-bottom:4pt; margin-top:20pt; font-family:Arial, sans-serif;">12.0 Troubleshooting, FAQs &amp; Developer Reference</h2>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">12.1 Frequently Asked Questions</h3>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">**Q: Why are my chords displaying in the wrong key when I add a song to a setlist?**  </p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">*A:* When saving a song from the Song Detail screen, the system automatically saves the song with your active transposed key offset. To reset it, open the song, tap the **Reset Key (`Icons.refresh_rounded`)** button, and re-save.</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">**Q: What happens when an assigned member marks themselves `Unavailable`?**  </p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">*A:* The service calendar card instantly highlights with a yellow warning badge, and the Service Details screen displays a red notice: *&quot;X team member(s) marked Unavailable! Tap Edit Roster to reassign.&quot;*</p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">**Q: Can non-director members create church calendar events?**  </p>
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">*A:* No. The `CreateEventScreen` and calendar creation FAB are strictly guarded by `currentUser.canCreateEvents` (Music Directors and Admins only).</p>
+<h3 style="color:#1E293B; font-size:14pt; margin-top:14pt; font-family:Arial, sans-serif;">12.2 Supabase Database Schema Reference</h3>
+<pre style="background:#0F172A; color:#38BDF8; padding:12pt; border-radius:8px; font-family:Courier New, monospace; font-size:10pt; line-height:1.4;">-- User Profiles Table
+CREATE TABLE public.user_profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  roles TEXT[] DEFAULT &#x27;{}&#x27;,
+  profile_image_url TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Songs Table
+CREATE TABLE public.songs (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  original_key TEXT NOT NULL DEFAULT &#x27;C&#x27;,
+  genre TEXT,
+  bpm INTEGER,
+  time_signature TEXT DEFAULT &#x27;4/4&#x27;,
+  ccli_number TEXT,
+  content TEXT NOT NULL,
+  thumbnail_url TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Service Events Table
+CREATE TABLE public.events (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  date_time TIMESTAMPTZ NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  location TEXT NOT NULL,
+  status TEXT DEFAULT &#x27;Scheduled&#x27;,
+  assigned_members JSONB DEFAULT &#x27;{}&#x27;,
+  confirmed_user_ids TEXT[] DEFAULT &#x27;{}&#x27;,
+  declined_user_ids TEXT[] DEFAULT &#x27;{}&#x27;,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Setlists Table
+CREATE TABLE public.setlists (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  event_id TEXT,
+  event_title TEXT,
+  event_date TIMESTAMPTZ,
+  categories JSONB DEFAULT &#x27;[]&#x27;,
+  video_attachments JSONB DEFAULT &#x27;[]&#x27;,
+  viewers JSONB DEFAULT &#x27;[]&#x27;,
+  status TEXT DEFAULT &#x27;Ready&#x27;,
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);</pre>
+<hr style="border:0; height:1px; background:#CBD5E1; margin:20pt 0;" />
+<p style="font-size:10.5pt; line-height:1.5; color:#334155; margin-bottom:8pt;">*Documentation compiled and generated for BANSAY (Music Team Management System).*</p>
+
+</body>
+</html>
