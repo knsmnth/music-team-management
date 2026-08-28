@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/domain/providers/auth_provider.dart';
+import '../../features/auth/presentation/landing_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/register_screen.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/service_calendar/presentation/create_event_screen.dart';
 import '../../features/service_calendar/presentation/pages/calendar_page.dart';
 import '../../features/service_calendar/presentation/pages/event_detail_page.dart';
+import '../../features/setlists/presentation/pages/setlist_detail_page.dart';
+import '../../features/setlists/presentation/pages/setlists_gallery_screen.dart';
 import '../../features/setlists/presentation/setlist_builder_screen.dart';
 import '../../features/song_library/domain/entities/song.dart';
 import '../../features/song_library/presentation/pages/add_edit_song_page.dart';
@@ -47,30 +52,62 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
-    initialLocation: '/dashboard',
+    initialLocation: '/landing',
     refreshListenable: notifier,
     debugLogDiagnostics: true,
     redirect: (context, state) {
       final user = ref.read(authProvider);
-      final loggingIn = state.matchedLocation == '/login';
+      final isPublicRoute = state.matchedLocation == '/landing' ||
+          state.matchedLocation == '/login' ||
+          state.matchedLocation == '/register';
 
-      // 1. Unauthenticated user trying to access private routes -> Redirect to /login
-      if (user == null && !loggingIn) {
-        return '/login';
+      // 1. Unauthenticated user trying to access private routes -> Redirect to /landing
+      if (user == null && !isPublicRoute) {
+        return '/landing';
       }
 
-      // 2. Authenticated user trying to access /login -> Redirect to /dashboard
-      if (user != null && loggingIn) {
+      // 2. Authenticated user trying to access public auth routes -> Redirect to /dashboard
+      if (user != null && isPublicRoute) {
         return '/dashboard';
       }
 
       return null;
     },
     routes: [
-      // Authentication Login Route
+      // Public Landing & Auth Routes
+      GoRoute(
+        path: '/landing',
+        builder: (context, state) => const LandingScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+
+      // Global Setlist Routes (Fullscreen)
+      GoRoute(
+        path: '/setlists',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const SetlistsGalleryScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const SetlistBuilderScreen(eventId: ''),
+          ),
+          GoRoute(
+            path: ':setlistId',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) {
+              final setlistId = state.pathParameters['setlistId'] ?? '';
+              return SetlistDetailPage(setlistId: setlistId);
+            },
+          ),
+        ],
       ),
 
       // Persistent Bottom Navigation Bar Shell (Protected Routes)
@@ -140,6 +177,15 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 path: '/calendar',
                 builder: (context, state) => const CalendarPage(),
                 routes: [
+                  // Create New Event Route (Music Director Only)
+                  GoRoute(
+                    path: 'new',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final initialDate = state.extra is DateTime ? state.extra as DateTime : null;
+                      return CreateEventScreen(initialDate: initialDate);
+                    },
+                  ),
                   // Fullscreen Event Detail Route using rootNavigatorKey
                   GoRoute(
                     path: ':eventId',

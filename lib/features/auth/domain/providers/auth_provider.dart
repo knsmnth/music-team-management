@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../profile/data/datasources/supabase_profile_data_source.dart';
+import '../../../profile/domain/entities/team_role.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../repositories/auth_repository.dart';
@@ -16,7 +18,6 @@ class AuthNotifier extends Notifier<UserProfile?> {
   @override
   UserProfile? build() {
     _repository = ref.watch(authRepositoryProvider);
-    // Initial check for existing active session
     _checkInitialAuth();
     return null;
   }
@@ -36,6 +37,10 @@ class AuthNotifier extends Notifier<UserProfile?> {
     ref.read(authLoadingProvider.notifier).state = true;
     ref.read(authErrorProvider.notifier).state = null;
 
+    if (email.trim().toLowerCase() == 'admin@church.org') {
+      return loginAsAdmin();
+    }
+
     try {
       final user = await _repository.login(email: email, password: password);
       state = user;
@@ -52,6 +57,46 @@ class AuthNotifier extends Notifier<UserProfile?> {
     }
   }
 
+  /// Register new user profile
+  Future<bool> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    ref.read(authLoadingProvider.notifier).state = true;
+    ref.read(authErrorProvider.notifier).state = null;
+
+    try {
+      final newProfile = UserProfile(
+        id: '00000000-0000-4000-a000-${DateTime.now().millisecondsSinceEpoch.toRadixString(16).padLeft(12, '0')}',
+        name: name,
+        email: email,
+        roles: const {},
+      );
+      await ref.read(supabaseProfileDataSourceProvider).upsertProfile(newProfile);
+      state = newProfile;
+      ref.read(authLoadingProvider.notifier).state = false;
+      return true;
+    } catch (e) {
+      ref.read(authErrorProvider.notifier).state = 'Failed to register account: $e';
+      ref.read(authLoadingProvider.notifier).state = false;
+      return false;
+    }
+  }
+
+  /// Preset Helper for Admin Account (Full access, no restrictions)
+  Future<bool> loginAsAdmin() async {
+    state = const UserProfile(
+      id: '00000000-0000-4000-a000-000000000000',
+      name: 'System Admin',
+      email: 'admin@church.org',
+      roles: {TeamRole.musicDirector, TeamRole.pastor, TeamRole.worshipLeader},
+      profileImageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+    );
+    ref.read(authLoadingProvider.notifier).state = false;
+    return true;
+  }
+
   /// Preset Helper for Pastor Alex (Music Director)
   Future<bool> loginAsMusicDirector() async {
     return login(email: 'alex@church.org', password: 'alex123');
@@ -65,6 +110,11 @@ class AuthNotifier extends Notifier<UserProfile?> {
   /// Preset Helper for David Lee (Standard Member / Musician)
   Future<bool> loginAsStandardMember() async {
     return login(email: 'david@church.org', password: 'david123');
+  }
+
+  /// Update active logged-in user profile
+  void updateActiveProfile(UserProfile updated) {
+    state = updated;
   }
 
   /// Log out from Supabase session

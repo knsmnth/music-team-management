@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/providers/auth_provider.dart';
 
@@ -281,6 +282,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         ),
                                 ),
                               ),
+                              const SizedBox(height: 18),
+
+                              // Sign Up Link
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    "Don't have an account? ",
+                                    style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.textSlate),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => Navigator.of(context).pushNamed('/register'),
+                                    child: Text(
+                                      'Sign Up',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.primaryColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -299,40 +323,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildHeader(bool isDark) {
     return Column(
       children: [
-        Container(
-          width: 76,
-          height: 76,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF3B82F6), Color(0xFF135BEC)],
-            ),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF135BEC).withValues(alpha: 0.35),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.music_note_rounded,
-              color: Colors.white,
-              size: 38,
-            ),
-          ),
+        Image.asset(
+          AppAssets.logoTextNoBox,
+          height: 100,
+          fit: BoxFit.contain,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         Text(
           'Worship Team Portal',
           textAlign: TextAlign.center,
           style: GoogleFonts.plusJakartaSans(
-            fontSize: 26,
+            fontSize: 22,
             fontWeight: FontWeight.bold,
-            letterSpacing: -0.5,
+            letterSpacing: -0.4,
             color: isDark ? AppTheme.textLight : AppTheme.textDark,
           ),
         ),
