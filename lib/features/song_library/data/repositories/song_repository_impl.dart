@@ -11,7 +11,12 @@ import '../models/song_model.dart';
 abstract class SongRepository {
   Future<List<Song>> getAllSongs();
   Future<List<Song>> searchSongs(String query, String category, {bool includeOnline = false});
-  Future<List<Song>> searchOnlineCatalog(String query);
+  Future<List<Song>> searchOnlineCatalog(
+    String query, {
+    int page = 1,
+    int limit = 20,
+    String? startsWith,
+  });
   Future<Song> addSongToLibrary(Song song);
   Future<void> removeSongFromLibrary(String songId);
   Future<void> removeSongFromLibraryBySong(Song song);
@@ -85,8 +90,18 @@ class SongRepositoryImpl implements SongRepository {
   }
 
   @override
-  Future<List<Song>> searchOnlineCatalog(String query) async {
-    final models = await musicMetadataRemoteDataSource.searchOnlineSongs(query);
+  Future<List<Song>> searchOnlineCatalog(
+    String query, {
+    int page = 1,
+    int limit = 20,
+    String? startsWith,
+  }) async {
+    final models = await musicMetadataRemoteDataSource.searchOnlineSongs(
+      query,
+      page: page,
+      limit: limit,
+      startsWith: startsWith,
+    );
     final localSongs = await localDataSource.getAllSongs();
     final localTitles = localSongs.map((s) => s.title.toLowerCase().trim()).toSet();
 

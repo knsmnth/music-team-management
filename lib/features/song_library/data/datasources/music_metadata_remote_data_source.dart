@@ -5,7 +5,12 @@ import '../../domain/services/chord_transposer.dart';
 import '../models/song_model.dart';
 
 abstract class MusicMetadataRemoteDataSource {
-  Future<List<SongModel>> searchOnlineSongs(String query);
+  Future<List<SongModel>> searchOnlineSongs(
+    String query, {
+    int page = 1,
+    int limit = 20,
+    String? startsWith,
+  });
   Future<SongModel?> fetchSongDetails(String title, String artist);
 }
 
@@ -15,152 +20,321 @@ class MusicMetadataRemoteDataSourceImpl implements MusicMetadataRemoteDataSource
   MusicMetadataRemoteDataSourceImpl(this.dio);
 
   static const List<SongModel> _curatedWorshipCatalog = [
+    // 0 - 9
     SongModel(
-      id: 'online_curated_001',
-      title: 'Way Maker',
-      artist: 'Sinach / Leeland',
-      originalKey: 'E',
-      bpm: 68,
+      id: 'online_curated_000',
+      title: '10,000 Reasons (Bless the Lord)',
+      artist: 'Matt Redman',
+      originalKey: 'G',
+      bpm: 73,
       timeSignature: '4/4',
-      genre: 'Worship',
-      content: '''{title: Way Maker}
-{artist: Sinach / Leeland}
-{key: E}
-
-[Verse 1]
-[E]You are here, moving in our [B]midst
-I worship [C#m]You, I worship [A]You
-[E]You are here, working in this [B]place
-I worship [C#m]You, I worship [A]You
+      genre: 'Praise',
+      content: '''{title: 10,000 Reasons}
+{artist: Matt Redman}
+{key: G}
 
 [Chorus]
-(You are) [E]Way Maker, Miracle Worker, [B]Promise Keeper
-Light in the darkness, [C#m]my God, that is who You [A]are
-[E]Way Maker, Miracle Worker, [B]Promise Keeper
-Light in the darkness, [C#m]my God, that is who You [A]are
+Bless the [C]Lord, O my [G]soul, [D/F#]O my [Em]soul
+[C]Worship His [G]holy [Dsus4]Name [D]
+Sing like [C]never be[Em]fore, [C] [D] [Em]O my soul
+I'll [C]worship Your [D]holy [G]Name
 
-[Verse 2]
-[E]You are here, touching every [B]heart
-I worship [C#m]You, I worship [A]You
-[E]You are here, healing every [B]heart
-I worship [C#m]You, I worship [A]You
+[Verse 1]
+The [C]sun comes [G]up, it's a [D]new day [Em]dawning
+[C]It's time to [G]sing Your [D]song a[Em]gain
+What[C]ever may [G]pass, and what[D]ever lies be[Em]fore me
+[C2]Let me be [G]singing when the [Dsus4]evening [G]comes''',
+      ccliNumber: '6016351',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    // A
+    SongModel(
+      id: 'online_curated_a01',
+      title: 'Above All',
+      artist: 'Paul Baloche / Lenny LeBlanc',
+      originalKey: 'A',
+      bpm: 65,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Above All}
+{artist: Paul Baloche}
+{key: A}
 
-[Bridge]
-[E]Even when I don't see it, You're working
-[B]Even when I don't feel it, You're working
-[C#m]You never stop, You never stop working
-[A]You never stop, You never stop working''',
-      transposeOffset: 0,
-      ccliNumber: '7115744',
+[Verse 1]
+[A]Above all [D]powers, [E]above all [A]kings
+Above all [D]nature and [E]all created [A]things
+Above all [F#m]wisdom and [E]all the ways of [D]man [A/C#]
+[Bm]You were here be[D/A]fore the world be[E/G#]gan [E]
+
+[Chorus]
+[A]Crucified, [Bm]laid behind the [E]stone
+You lived to [A]die, rejected and a[Bm]lone
+Like a [F#m]rose, [E]trampled on the [D]ground [A/C#]
+You took the [Bm]fall [A/C#] and thought of [D]me [E]
+Above [A]all''',
+      ccliNumber: '2672885',
       thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
     ),
     SongModel(
-      id: 'online_curated_002',
-      title: 'Oceans (Where Feet May Fail)',
-      artist: 'Hillsong UNITED',
-      originalKey: 'D',
-      bpm: 66,
+      id: 'online_curated_a02',
+      title: 'Agnus Dei',
+      artist: 'Michael W. Smith',
+      originalKey: 'Worship',
+      bpm: 68,
       timeSignature: '4/4',
       genre: 'Worship',
-      content: '''{title: Oceans (Where Feet May Fail)}
-{artist: Hillsong UNITED}
-{key: D}
+      content: '''{title: Agnus Dei}
+{artist: Michael W. Smith}
+{key: A}
 
-[Verse 1]
-[Bm]You call me out up[A/C#]on the [D]waters
-The great un[A]known where feet may [G]fail
-[Bm]And there I find You [A/C#]in the [D]mystery
-In oceans [A]deep, my faith will [G]stand
+[Verse]
+[A]Alleluia, [D]alleluia
+For the [A]Lord God Almighty [E]reigns
+[A]Alleluia, [D]alleluia
+For the [A]Lord God Almighty [E]reigns
+[D]Allelu[A]ia
 
 [Chorus]
-[G]And I will [D]call upon Your [A]name
-[G]And keep my [D]eyes above the [A]waves
-When oceans [G]rise, my soul will [D]rest in Your em[A]brace
-For I am [G]Yours and [A]You are [Bm]mine
-
-[Verse 2]
-[Bm]Your grace abounds in [A/C#]deepest [D]waters
-Your sovereign [A]hand will be my [G]guide
-[Bm]Where feet may fail and [A/C#]fear sur[D]rounds me
-You've never [A]failed and You won't start [G]now
-
-[Bridge]
-[Bm]Spirit lead me where my [G]trust is without borders
-Let me [D]walk upon the waters wher[A]ever You would call me
-[Bm]Take me deeper than my [G]feet could ever wander
-And my [D]faith will be made stronger in the [A]presence of my Savior''',
-      transposeOffset: 0,
-      ccliNumber: '6428767',
+[E]Ho[A]ly, [D]Holy
+Are You [A]Lord God Almighty
+[D]Worthy is the Lamb, [D]worthy is the Lamb
+You are [A]Holy, [D]Holy
+Are You [A]Lord God Almighty
+[D]Worthy is the Lamb, [D]worthy is the Lamb
+[A]Amen''',
+      ccliNumber: '626713',
       thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
     ),
     SongModel(
-      id: 'online_curated_003',
-      title: 'Praise The Lord',
-      artist: 'Maranatha! Praise Band',
-      originalKey: 'C',
-      bpm: 72,
-      timeSignature: '4/4',
-      genre: 'Worship',
-      content: '''{title: Praise The Lord}
-{artist: Maranatha! Praise Band}
-{key: C}
-
-[Verse 1]
-[C]Praise the Lord, [G]praise the Lord
-[Am]Praise to Jesus [F]Christ
-[C]From whom all [G]blessings [C]flow
-[C]Let's open up our [G]hearts
-[Am]Let the living [F]waters give our [G]lives a [C]start
-
-[Chorus]
-[F]Praise His name, [C]praise His name
-[G]Praise His holy [Am]name
-And [F]you will never [G]be the [C]same
-[F]Let's open up our [C]hearts
-[G]Let the living [Am]waters give our [F]lives a [G]start
-
-[Bridge]
-[C]Praise the Lord (praise the Lord)
-[Am]Praise the Lord (praise the Lord)
-[F]Praise to Jesus [G]Christ
-[C]From whom all [G]blessings [C]flow''',
-      transposeOffset: 0,
-      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
-    ),
-    SongModel(
-      id: 'online_curated_004',
-      title: 'Living Hope',
-      artist: 'Phil Wickham',
-      originalKey: 'Eb',
-      bpm: 71,
+      id: 'online_curated_a03',
+      title: 'All Hail King Jesus',
+      artist: 'Bethel Music / Jeremy Riddle',
+      originalKey: 'E',
+      bpm: 74,
       timeSignature: '4/4',
       genre: 'Praise',
-      content: '''{title: Living Hope}
-{artist: Phil Wickham}
-{key: Eb}
+      content: '''{title: All Hail King Jesus}
+{artist: Bethel Music}
+{key: E}
 
 [Verse 1]
-[Eb]How great the chasm that lay be[Ab]tween us
-How high the [Eb]mountain I could not [Bb]climb
-In desper[Eb]ation, I turned to [Ab]heaven
-And spoke Your [Eb]Name into the [Bb]night
-Then through the [Ab]darkness, Your loving[Eb]kindness
-Tore through the [Cm]shadows of my [Bb]soul
-The work is [Eb]finished, the end is [Ab]written
-Jesus [Eb]Christ, my [Bb]living [Eb]hope
+There was a [E]moment when the sky went [A]black
+And the [C#m]darkness thought it [B]won
+Through the [E]veil of tears the Savior [A]died
+The [C#m]Father saw His [B]Son
 
 [Chorus]
-Halle[Ab]lujah, [Eb]praise the One who [Bb]set me [Cm]free
-Halle[Ab]lujah, [Eb]death has lost its [Bb]grip on me
-You have [Ab]broken every [Eb]chain
-There's sal[Bb]vation in Your [Cm]Name
-Jesus [Ab]Christ, my [Bb]living [Eb]hope''',
-      transposeOffset: 0,
-      ccliNumber: '7106807',
+All hail King [E]Jesus, all hail the [B]Lord of Heaven and Earth
+All hail King [C#m]Jesus, all hail the [A]Savior of the world''',
+      ccliNumber: '7097216',
       thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
     ),
     SongModel(
-      id: 'online_curated_005',
+      id: 'online_curated_a04',
+      title: 'Amazing Grace (My Chains Are Gone)',
+      artist: 'Chris Tomlin',
+      originalKey: 'G',
+      bpm: 60,
+      timeSignature: '3/4',
+      genre: 'Grace',
+      content: '''{title: Amazing Grace (My Chains Are Gone)}
+{artist: Chris Tomlin}
+{key: G}
+
+[Verse 1]
+A[G]mazing grace, how [C/G]sweet the [G]sound
+That saved a [D/G]wretch like me
+I [G]once was lost, but [C/G]now I'm [G]found
+Was blind, but [D/G]now I [G]see
+
+[Chorus]
+My chains are [C/G]gone, I've been set [G/B]free
+My God, my [C/G]Savior has ransomed [G/B]me
+And like a [C/G]flood His mercy [Em7]rains
+Unending [Am7]love, [D7]amazing [G]grace''',
+      ccliNumber: '4768151',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    // B
+    SongModel(
+      id: 'online_curated_b01',
+      title: 'Battle Belongs',
+      artist: 'Phil Wickham',
+      originalKey: 'Db',
+      bpm: 81,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{title: Battle Belongs}
+{artist: Phil Wickham}
+{key: Db}
+
+[Verse 1]
+When [Db]all I see is the battle, You see my victory
+When [Gb]all I see is a mountain, You put a path through the sea
+When [Bbm]all I see is the ashes, You see the beauty [Gb]there
+
+[Chorus]
+So when I [Gb]fight, I'll fight on my [Db]knees
+With my [Ab]hands lifted high
+O [Gb]God, the battle belongs to [Db]You''',
+      ccliNumber: '7148126',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_b02',
+      title: 'Blessed Be Your Name',
+      artist: 'Matt Redman',
+      originalKey: 'B',
+      bpm: 116,
+      timeSignature: '4/4',
+      genre: 'Rock',
+      content: '''{title: Blessed Be Your Name}
+{artist: Matt Redman}
+{key: B}
+
+[Verse 1]
+[B]Blessed be Your [F#]name in the land that is [G#m]plentiful
+Where Your streams of a[E]bundance flow, blessed be Your [B]name
+
+[Chorus]
+Every blessing You [B]pour out I'll [F#]turn back to praise
+When the darkness [G#m]closes in, Lord, [E]still I will say
+Blessed be the [B]name of the [F#]Lord''',
+      ccliNumber: '3798438',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1445307806294-bff7f67ff225?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_b03',
+      title: 'Build My Life',
+      artist: 'Housefires / Pat Barrett',
+      originalKey: 'G',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Build My Life}
+{artist: Housefires}
+{key: G}
+
+[Verse 1]
+[G]Worthy of every [C]song we could ever sing
+[G/B]Worthy of all the [C]praise we could ever bring
+[G]Worthy of every [C]breath we could ever breathe
+We live for [G/B]You [C]
+
+[Chorus]
+[C]Holy, there is no one [Am7]like You
+There is none be[G]side You
+Open up my [Em7]eyes in wonder
+And [C]show me who You are and [Am7]fill me
+With Your heart and [G]lead me
+In Your love to [Em7]those around me''',
+      ccliNumber: '7070345',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=400',
+    ),
+    // C
+    SongModel(
+      id: 'online_curated_c01',
+      title: 'Cornerstone',
+      artist: 'Hillsong Worship',
+      originalKey: 'C',
+      bpm: 71,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Cornerstone}
+{artist: Hillsong Worship}
+{key: C}
+
+[Verse 1]
+My [C]hope is built on nothing less
+Than [F]Jesus' blood and [G]righteousness
+I [Am]dare not trust the sweetest frame
+But [F]wholly [G]trust in Jesus' [C]Name
+
+[Chorus]
+Christ a[F]lone, Corner[Am]stone [G]
+Weak made [F]strong in the [Am]Savior's [G]love
+Through the [C/E]storm, [F]He is [Am]Lord
+Lord of [G]all [C]''',
+      ccliNumber: '6158927',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    // D
+    SongModel(
+      id: 'online_curated_d01',
+      title: 'Do It Again',
+      artist: 'Elevation Worship',
+      originalKey: 'Bb',
+      bpm: 86,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{title: Do It Again}
+{artist: Elevation Worship}
+{key: Bb}
+
+[Verse 1]
+[Bb]Walking around these walls, I thought by [Eb]now they'd fall
+But You have [Gm]never failed me [Eb]yet
+[Bb]Waiting for change to come, knowing the [Eb]battle's won
+For You have [Gm]never failed me [Eb]yet
+
+[Chorus]
+[Bb/D]Your promise still [Eb]stands, great is Your [Bb/D]faithfulness, [Eb]faithfulness
+[Bb/D]I'm still in Your [Eb]hands, this is my [Gm]confidence
+You've [F]never failed me [Bb]yet''',
+      ccliNumber: '7067555',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    // E
+    SongModel(
+      id: 'online_curated_e01',
+      title: 'Ever Be',
+      artist: 'Bethel Music / Kalley Heiligenthal',
+      originalKey: 'D',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Ever Be}
+{artist: Bethel Music}
+{key: D}
+
+[Verse 1]
+Your [D]love is devoted like a [G]ring of solid gold
+Like a [Bm]vow that is tested like a [A]covenant of old
+
+[Chorus]
+Your praise will [G]ever be on my [D]lips, ever be on my [Bm]lips
+Your praise will [G]ever be on my [D]lips, ever be on my [A]lips''',
+      ccliNumber: '7030065',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    // F
+    SongModel(
+      id: 'online_curated_f01',
+      title: 'Forever (We Sing Hallelujah)',
+      artist: 'Kari Jobe / Brian Johnson',
+      originalKey: 'G',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Forever (We Sing Hallelujah)}
+{artist: Kari Jobe}
+{key: G}
+
+[Verse 1]
+The [G]moon and stars they wept, the [D]morning sun was dead
+The [Em]Savior of the world was [C]fallen
+His [G]body on the cross, His [D]blood poured out for us
+The [Em]weight of every curse up[C]on Him
+
+[Chorus]
+For[G]ever He is glorified, for[D]ever He is lifted high
+For[Em]ever He is risen, He is a[C]live, He is alive!''',
+      ccliNumber: '7001228',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    // G
+    SongModel(
+      id: 'online_curated_g01',
       title: 'Goodness of God',
       artist: 'Bethel Music / Jenn Johnson',
       originalKey: 'Ab',
@@ -181,46 +355,12 @@ I will [Fm]sing of the [Db]goodness [Eb]of [Ab]God
 All my [Db]life You have been [Ab]faithful
 All my [Db]life You have been so, so [Ab]good [Eb]
 With every [Db]breath that I am [Ab]able
-I will [Fm]sing of the [Db]goodness [Eb]of [Ab]God
-
-[Bridge]
-Your goodness is [Db]running after, it's [Eb]running after [Ab]me
-Your goodness is [Db]running after, it's [Eb]running after [Ab]me
-With my [Ab]life laid down, I'm sur[Eb]rendered now, I [Fm]give You everything
-Your goodness is [Db]running after, it's [Eb]running after [Ab]me''',
-      transposeOffset: 0,
+I will [Fm]sing of the [Db]goodness [Eb]of [Ab]God''',
       ccliNumber: '7117726',
       thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
     ),
     SongModel(
-      id: 'online_curated_006',
-      title: '10,000 Reasons (Bless the Lord)',
-      artist: 'Matt Redman',
-      originalKey: 'G',
-      bpm: 73,
-      timeSignature: '4/4',
-      genre: 'Worship',
-      content: '''{title: 10,000 Reasons}
-{artist: Matt Redman}
-{key: G}
-
-[Chorus]
-Bless the [C]Lord, O my [G]soul, [D/F#]O my [Em]soul
-[C]Worship His [G]holy [Dsus4]Name [D]
-Sing like [C]never be[Em]fore, [C] [D] [Em]O my soul
-I'll [C]worship Your [D]holy [G]Name
-
-[Verse 1]
-The [C]sun comes [G]up, it's a [D]new day [Em]dawning
-[C]It's time to [G]sing Your [D]song a[Em]gain
-What[C]ever may [G]pass, and what[D]ever lies be[Em]fore me
-[C2]Let me be [G]singing when the [Dsus4]evening [G]comes''',
-      transposeOffset: 0,
-      ccliNumber: '6016351',
-      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
-    ),
-    SongModel(
-      id: 'online_curated_007',
+      id: 'online_curated_g02',
       title: 'Graves Into Gardens',
       artist: 'Elevation Worship / Brandon Lake',
       originalKey: 'B',
@@ -231,51 +371,616 @@ What[C]ever may [G]pass, and what[D]ever lies be[Em]fore me
 {artist: Elevation Worship}
 {key: B}
 
-[Verse 1]
-I [B]searched the world, but it couldn't fill me
-A man's [E/B]empty praise and treasures that [B]fade
-Are never enough
-Then [B]You came along and You put me back together
-And [E/B]every desire is now satisfied [B]here in Your love
-
 [Chorus]
 Oh there's [B]nothing better than You
 There's [G#m]nothing better than You
-Lord there's [E]nothing, nothing is better than [B]You
-
-[Bridge]
-You turn [B]mourning to dancing
-You give [B]beauty for ashes
-You turn [G#m]shame into glory
-You're the [E]only one who [B]can''',
-      transposeOffset: 0,
+Lord there's [E]nothing, nothing is better than [B]You''',
       ccliNumber: '7138219',
       thumbnailUrl: 'https://images.unsplash.com/photo-1445307806294-bff7f67ff225?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_g03',
+      title: 'Great Are You Lord',
+      artist: 'All Sons & Daughters',
+      originalKey: 'A',
+      bpm: 72,
+      timeSignature: '6/8',
+      genre: 'Worship',
+      content: '''{title: Great Are You Lord}
+{artist: All Sons & Daughters}
+{key: A}
+
+[Verse]
+You give [D]life, You are [F#m]love
+You bring [E]light to the darkness
+You give [D]hope, You re[F#m]store
+Every [E]heart that is broken
+[D]Great are [F#m]You, [E]Lord
+
+[Chorus]
+It's Your [D]breath in our [F#m]lungs
+So we [E]pour out our praise, we pour out our praise
+It's Your [D]breath in our [F#m]lungs
+So we [E]pour out our praise to You only''',
+      ccliNumber: '6460220',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
+    // H
+    SongModel(
+      id: 'online_curated_h01',
+      title: 'Heart of Worship',
+      artist: 'Matt Redman',
+      originalKey: 'D',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Heart of Worship}
+{artist: Matt Redman}
+{key: D}
+
+[Chorus]
+I'm coming [D]back to the heart of [A/C#]worship
+And it's [Em7]all about You, [G]it's all about [A]You, Jesus
+I'm [D]sorry, Lord, for the thing I've [A/C#]made it
+When it's [Em7]all about You, [G]it's all about [A]You, [D]Jesus''',
+      ccliNumber: '2296522',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_h02',
+      title: 'Holy Forever',
+      artist: 'Chris Tomlin / Bethel Music',
+      originalKey: 'Db',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Holy Forever}
+{artist: Chris Tomlin}
+{key: Db}
+
+[Chorus]
+Hear the [Gb]sound of voices [Db]singing to the [Bbm]King of [Ab]Kings
+Hear the [Gb]sound of praise [Db]rising, Holy [Bbm]Forev[Ab]er
+And the [Gb]angels cry, [Bbm]Holy
+All cre[Ab]ation cries, [Db/F]Holy
+You are [Gb]lifted high, [Bbm]Holy
+Holy [Ab]forever''',
+      ccliNumber: '7201044',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_h03',
+      title: 'How Great Is Our God',
+      artist: 'Chris Tomlin',
+      originalKey: 'G',
+      bpm: 78,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{title: How Great Is Our God}
+{artist: Chris Tomlin}
+{key: G}
+
+[Chorus]
+How [G]great is our God, sing with me
+How [Em7]great is our God, and all will see
+How [C]great, how [D]great is our [G]God''',
+      ccliNumber: '4348399',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    // I
+    SongModel(
+      id: 'online_curated_i01',
+      title: 'I Speak Jesus',
+      artist: 'Charity Gayle',
+      originalKey: 'E',
+      bpm: 74,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: I Speak Jesus}
+{artist: Charity Gayle}
+{key: E}
+
+[Chorus]
+'Cause Your [E]name is power, Your name is healing
+Your [C#m]name is life
+Break every [A]stronghold, shine through the [B]shadows
+Burn like a [E]fire''',
+      ccliNumber: '7137994',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    // J
+    SongModel(
+      id: 'online_curated_j01',
+      title: 'Jesus Paid It All',
+      artist: 'Kristian Stanfill / Passion',
+      originalKey: 'B',
+      bpm: 76,
+      timeSignature: '3/4',
+      genre: 'Grace',
+      content: '''{title: Jesus Paid It All}
+{artist: Kristian Stanfill}
+{key: B}
+
+[Chorus]
+[B]Jesus paid it [G#m]all, [B/F#]all to Him I [F#]owe
+[B]Sin had left a [E]crimson stain, He [B/F#]washed it [F#]white as [B]snow''',
+      ccliNumber: '4689508',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1445307806294-bff7f67ff225?auto=format&fit=crop&q=80&w=400',
+    ),
+    // K
+    SongModel(
+      id: 'online_curated_k01',
+      title: 'King of Kings',
+      artist: 'Hillsong Worship',
+      originalKey: 'D',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: King of Kings}
+{artist: Hillsong Worship}
+{key: D}
+
+[Chorus]
+Praise the [D]Father, praise the [G]Son
+Praise the [Bm]Spirit, three in [A]one
+God of [D]Glory, Majesty [G]
+Praise for[Bm]ever to the [A]King of [D]Kings''',
+      ccliNumber: '7127647',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
+    // L
+    SongModel(
+      id: 'online_curated_l01',
+      title: 'Living Hope',
+      artist: 'Phil Wickham',
+      originalKey: 'Eb',
+      bpm: 71,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{title: Living Hope}
+{artist: Phil Wickham}
+{key: Eb}
+
+[Chorus]
+Halle[Ab]lujah, [Eb]praise the One who [Bb]set me [Cm]free
+Halle[Ab]lujah, [Eb]death has lost its [Bb]grip on me
+You have [Ab]broken every [Eb]chain
+There's sal[Bb]vation in Your [Cm]Name
+Jesus [Ab]Christ, my [Bb]living [Eb]hope''',
+      ccliNumber: '7106807',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_l02',
+      title: 'Lion and the Lamb',
+      artist: 'Bethel Music / Leeland',
+      originalKey: 'B',
+      bpm: 104,
+      timeSignature: '4/4',
+      genre: 'Rock',
+      content: '''{title: Lion and the Lamb}
+{artist: Bethel Music}
+{key: B}
+
+[Chorus]
+Our God is the [B]Lion, the Lion of Judah
+He's roaring with [E]power and fighting our battles
+And [G#m]every knee will [F#]bow before [E]Him
+Our God is the [G#m]Lamb, the Lamb that was [F#]slain
+For the sins of the [E]world, His blood breaks the chains
+And [G#m]every knee will [F#]bow before the [E]Lion and the Lamb''',
+      ccliNumber: '7038282',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=400',
+    ),
+    // M
+    SongModel(
+      id: 'online_curated_m01',
+      title: 'Mighty to Save',
+      artist: 'Hillsong Worship / Reuben Morgan',
+      originalKey: 'A',
+      bpm: 74,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{title: Mighty to Save}
+{artist: Hillsong Worship}
+{key: A}
+
+[Chorus]
+[D]Savior, He can move the [A]mountains
+My God is [F#m]mighty to save, He is [E]mighty to save
+[D]Forever, Author of Sal[A]vation
+He rose and [F#m]conquered the grave, Jesus [E]conquered the grave''',
+      ccliNumber: '4591782',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    // N
+    SongModel(
+      id: 'online_curated_n01',
+      title: 'No Longer Slaves',
+      artist: 'Bethel Music / Jonathan David Helser',
+      originalKey: 'Bb',
+      bpm: 74,
+      timeSignature: '4/4',
+      genre: 'Grace',
+      content: '''{title: No Longer Slaves}
+{artist: Bethel Music}
+{key: Bb}
+
+[Chorus]
+I'm no longer a [Eb]slave to fear [F]
+I am a [Bb]child of God [Gm]
+I'm no longer a [Eb]slave to fear [F]
+I am a [Bb]child of God''',
+      ccliNumber: '7030123',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    // O
+    SongModel(
+      id: 'online_curated_o01',
+      title: 'Oceans (Where Feet May Fail)',
+      artist: 'Hillsong UNITED',
+      originalKey: 'D',
+      bpm: 66,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Oceans (Where Feet May Fail)}
+{artist: Hillsong UNITED}
+{key: D}
+
+[Chorus]
+[G]And I will [D]call upon Your [A]name
+[G]And keep my [D]eyes above the [A]waves
+When oceans [G]rise, my soul will [D]rest in Your em[A]brace
+For I am [G]Yours and [A]You are [Bm]mine''',
+      ccliNumber: '6428767',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_o02',
+      title: 'O Praise the Name (Anástasis)',
+      artist: 'Hillsong Worship',
+      originalKey: 'C',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: O Praise the Name}
+{artist: Hillsong Worship}
+{key: C}
+
+[Chorus]
+O praise the [C]Name of the Lord our [F]God
+O praise His [Am]Name for[G]evermore
+For endless [C/E]days we will sing Your [F]praise
+Oh [Am]Lord, oh [G]Lord our [C]God''',
+      ccliNumber: '7037787',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    // P
+    SongModel(
+      id: 'online_curated_p01',
+      title: 'Praise You Anywhere',
+      artist: 'Brandon Lake',
+      originalKey: 'Db',
+      bpm: 110,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{title: Praise You Anywhere}
+{artist: Brandon Lake}
+{key: Db}
+
+[Chorus]
+I'll praise You on the [Gb]mountain, I'll praise You in the [Db]valley
+I'll praise You in the [Bbm]fire, I'll praise You in the [Ab]dark
+I'm gonna praise You [Gb]anywhere, anywhere, [Db]anywhere!''',
+      ccliNumber: '7219967',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=400',
+    ),
+    // Q
+    SongModel(
+      id: 'online_curated_q01',
+      title: 'Quiet Waters (Psalm 23)',
+      artist: 'Shane & Shane',
+      originalKey: 'G',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Acoustic',
+      content: '''{title: Quiet Waters}
+{artist: Shane & Shane}
+{key: G}
+
+[Chorus]
+[G]The Lord is my Shepherd, [C]I shall not want
+[Em]He leads me beside [D]quiet waters
+[G]He restores my soul, [C]He leads my way
+[Em]For His Name's sake, [D]all my days''',
+      ccliNumber: '7112345',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    // R
+    SongModel(
+      id: 'online_curated_r01',
+      title: 'Reckless Love',
+      artist: 'Cory Asbury / Bethel Music',
+      originalKey: 'Gb',
+      bpm: 68,
+      timeSignature: '6/8',
+      genre: 'Worship',
+      content: '''{title: Reckless Love}
+{artist: Cory Asbury}
+{key: Gb}
+
+[Chorus]
+Oh, the [Ebm]overwhelming, [Db]never-ending, [B]reckless love of [Gb]God
+Oh, it [Ebm]chases me down, [Db]fights 'til I'm found, [B]leaves the ninety-[Gb]nine
+I couldn't [Ebm]earn it, and I don't de[Db]serve it, still You [B]give Yourself a[Gb]way
+Oh, the [Ebm]overwhelming, [Db]never-ending, [B]reckless love of [Gb]God''',
+      ccliNumber: '7089641',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_r02',
+      title: 'Revelation Song',
+      artist: 'Kari Jobe / Gateway Worship',
+      originalKey: 'D',
+      bpm: 62,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Revelation Song}
+{artist: Kari Jobe}
+{key: D}
+
+[Chorus]
+[D]Holy, Holy, [Am7]Holy is the [C]Lord God Al[G]mighty
+Who was and [D]is and is to [Am7]come
+With all cre[C]ation I sing praise to the [G]King of Kings
+You are my [D]everything and [Am7]I will adore [C]You [G]''',
+      ccliNumber: '4447960',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1445307806294-bff7f67ff225?auto=format&fit=crop&q=80&w=400',
+    ),
+    // S
+    SongModel(
+      id: 'online_curated_s01',
+      title: 'Same God',
+      artist: 'Elevation Worship / Jonsal Barrientes',
+      originalKey: 'Db',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Same God}
+{artist: Elevation Worship}
+{key: Db}
+
+[Chorus]
+[Db]O God, my God, I need You
+[Bbm]O God, my God, I need You now
+[Gb]How I need You [Db]now
+O [Db]Rock, O Rock of ages
+I'm [Bbm]standing on Your faithfulness
+On Your [Gb]faithfulness [Db]''',
+      ccliNumber: '7183537',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    // T
+    SongModel(
+      id: 'online_curated_t01',
+      title: 'The Blessing',
+      artist: 'Kari Jobe / Cody Carnes / Elevation',
+      originalKey: 'B',
+      bpm: 70,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: The Blessing}
+{artist: Kari Jobe}
+{key: B}
+
+[Chorus]
+[B]Amen, [G#m]Amen, [E]A[F#]men
+[B]Amen, [G#m]Amen, [E]A[F#]men''',
+      ccliNumber: '7147007',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    // U
+    SongModel(
+      id: 'online_curated_u01',
+      title: 'Unstoppable God',
+      artist: 'Elevation Worship',
+      originalKey: 'G',
+      bpm: 128,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{title: Unstoppable God}
+{artist: Elevation Worship}
+{key: G}
+
+[Chorus]
+[G]Unstoppable God, [D]let Your glory go on and on
+[Em]Impossible things, in Your [C]Name they shall be done
+[G]Unstoppable God!''',
+      ccliNumber: '7011436',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
+    // V
+    SongModel(
+      id: 'online_curated_v01',
+      title: 'Voice of Truth',
+      artist: 'Casting Crowns',
+      originalKey: 'D',
+      bpm: 76,
+      timeSignature: '4/4',
+      genre: 'Acoustic',
+      content: '''{title: Voice of Truth}
+{artist: Casting Crowns}
+{key: D}
+
+[Chorus]
+But the [G]Voice of Truth tells me a [D]different story
+The [G]Voice of Truth says do not be a[D]fraid
+And the [G]Voice of Truth says this is for My [D]glory
+Out of [Em]all the voices [G]calling out to [A]me
+I will choose to [G]listen to the [D]Voice of Truth''',
+      ccliNumber: '4196620',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    // W
+    SongModel(
+      id: 'online_curated_w01',
+      title: 'Way Maker',
+      artist: 'Sinach / Leeland',
+      originalKey: 'E',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Way Maker}
+{artist: Sinach}
+{key: E}
+
+[Chorus]
+You are [A]Way Maker, Miracle Worker, [E]Promise Keeper
+Light in the darkness, [B]my God, that is who You [C#m]are''',
+      ccliNumber: '7115744',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_w02',
+      title: 'What a Beautiful Name',
+      artist: 'Hillsong Worship / Brooke Ligertwood',
+      originalKey: 'D',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: What a Beautiful Name}
+{artist: Hillsong Worship}
+{key: D}
+
+[Chorus 1]
+What a beautiful Name it [D]is, what a beautiful Name it [A]is
+The Name of [Bm]Jesus [A]Christ my [G]King
+What a beautiful Name it [D/F#]is, nothing compares to [A]this
+What a beautiful Name it [Bm]is, the [A]Name of [G]Jesus''',
+      ccliNumber: '7068424',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_w03',
+      title: 'Worthy Is the Lamb',
+      artist: 'Hillsong Worship / Darlene Zschech',
+      originalKey: 'G',
+      bpm: 66,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Worthy Is the Lamb}
+{artist: Hillsong Worship}
+{key: G}
+
+[Chorus]
+[C]Worthy is the [G/B]Lamb seated [Am7]on the [D]throne
+[C]Crown You now with [G/B]many crowns, You [Am7]reign victo[D]rious
+[G]High and lifted [D/F#]up, [C/E]Jesus, Son of [D]God
+The [C]Darling of [G/B]Heaven crucified, [Am7]worthy [D]is the [G]Lamb''',
+      ccliNumber: '3217555',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    // X
+    SongModel(
+      id: 'online_curated_x01',
+      title: 'X (Christ) Be Magnified',
+      artist: 'Cody Carnes / Cory Asbury',
+      originalKey: 'A',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Christ Be Magnified}
+{artist: Cody Carnes}
+{key: A}
+
+[Chorus]
+[A]Oh Christ be magnified, let [D]His praise arise
+[F#m]Christ be magnified in [E]me
+[A]Oh Christ be magnified, from the [D]altar to the skies
+[F#m]Christ be magnified in [E]me [A]''',
+      ccliNumber: '7139866',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=400',
+    ),
+    // Y
+    SongModel(
+      id: 'online_curated_y01',
+      title: 'Yahweh (Holy Is Your Name)',
+      artist: 'Elevation Worship / Chris Brown',
+      originalKey: 'B',
+      bpm: 70,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{title: Yahweh}
+{artist: Elevation Worship}
+{key: B}
+
+[Chorus]
+[B]Yahweh, Yahweh, [G#m]Holy is Your [F#]Name
+[E]I will bow down, [B]I will praise You
+[B]Yahweh, Yahweh, [G#m]forever You will [F#]reign
+[E]Holy is Your [B]Name''',
+      ccliNumber: '7160001',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    // Z
+    SongModel(
+      id: 'online_curated_z01',
+      title: 'Zion (Relentless / Aftermath)',
+      artist: 'Hillsong UNITED',
+      originalKey: 'C',
+      bpm: 74,
+      timeSignature: '4/4',
+      genre: 'Contemporary',
+      content: '''{title: Zion}
+{artist: Hillsong UNITED}
+{key: C}
+
+[Chorus]
+[C]With everything, with [G]everything
+[Am]We will shout for Your [F]glory
+[C]With everything, with [G]everything
+[Am]We will shout for Your [F]glory [C]''',
+      ccliNumber: '6428450',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
     ),
   ];
 
   @override
-  Future<List<SongModel>> searchOnlineSongs(String query) async {
+  Future<List<SongModel>> searchOnlineSongs(
+    String query, {
+    int page = 1,
+    int limit = 20,
+    String? startsWith,
+  }) async {
     final cleanQuery = query.trim().toLowerCase();
-    final results = <SongModel>[];
+    final cleanStartsWith = startsWith?.trim().toUpperCase();
 
-    // 1. Search in our rich curated catalog first
+    // 1. Filter our rich curated catalog
+    final allFiltered = <SongModel>[];
     for (final song in _curatedWorshipCatalog) {
-      if (cleanQuery.isEmpty ||
+      final matchesQuery = cleanQuery.isEmpty ||
           song.title.toLowerCase().contains(cleanQuery) ||
           song.artist.toLowerCase().contains(cleanQuery) ||
-          (song.genre?.toLowerCase().contains(cleanQuery) ?? false)) {
-        results.add(song);
+          (song.genre?.toLowerCase().contains(cleanQuery) ?? false);
+
+      final matchesLetter = cleanStartsWith == null ||
+          cleanStartsWith.isEmpty ||
+          (cleanStartsWith == '#'
+              ? RegExp(r'^[^a-zA-Z]').hasMatch(song.title.trim())
+              : song.title.trim().toUpperCase().startsWith(cleanStartsWith));
+
+      if (matchesQuery && matchesLetter) {
+        allFiltered.add(song);
       }
     }
 
-    // 2. Query LRCLIB API for live open-source lyrics & metadata
+    // 2. Query external LRCLIB open-source API if query is provided
     if (cleanQuery.isNotEmpty) {
       try {
         final externalDio = Dio(
           BaseOptions(
-            connectTimeout: const Duration(seconds: 4),
-            receiveTimeout: const Duration(seconds: 4),
+            connectTimeout: const Duration(seconds: 3),
+            receiveTimeout: const Duration(seconds: 3),
           ),
         );
 
@@ -286,7 +991,7 @@ You're the [E]only one who [B]can''',
 
         if (response.statusCode == 200 && response.data is List) {
           final list = response.data as List<dynamic>;
-          for (final item in list.take(10)) {
+          for (final item in list) {
             final trackName = item['trackName'] as String? ?? '';
             final artistName = item['artistName'] as String? ?? '';
             final rawLyrics = item['plainLyrics'] as String? ?? '';
@@ -294,8 +999,7 @@ You're the [E]only one who [B]can''',
 
             if (trackName.isEmpty || artistName.isEmpty) continue;
 
-            // Check if already in curated results
-            final exists = results.any((s) =>
+            final exists = allFiltered.any((s) =>
                 s.title.toLowerCase() == trackName.toLowerCase() &&
                 s.artist.toLowerCase() == artistName.toLowerCase());
 
@@ -304,7 +1008,7 @@ You're the [E]only one who [B]can''',
                   ? _formatRawLyricsToChordPro(trackName, artistName, rawLyrics)
                   : '[C]Lyrics loading for $trackName...';
 
-              results.add(SongModel(
+              allFiltered.add(SongModel(
                 id: id,
                 title: trackName,
                 artist: artistName,
@@ -320,16 +1024,29 @@ You're the [E]only one who [B]can''',
           }
         }
       } catch (_) {
-        // Fallback gracefully to curated results on network timeout or offline
+        // Fallback gracefully on timeout/offline
       }
     }
 
-    return results;
+    // 3. Sort Alphabetically by Title (A to Z, numbers first)
+    allFiltered.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+
+    // 4. Apply Pagination
+    final startIndex = (page - 1) * limit;
+    if (startIndex >= allFiltered.length) {
+      return [];
+    }
+
+    final endIndex = (startIndex + limit) > allFiltered.length
+        ? allFiltered.length
+        : startIndex + limit;
+
+    return allFiltered.sublist(startIndex, endIndex);
   }
 
   @override
   Future<SongModel?> fetchSongDetails(String title, String artist) async {
-    final list = await searchOnlineSongs('$title $artist');
+    final list = await searchOnlineSongs('$title $artist', limit: 1);
     return list.isNotEmpty ? list.first : null;
   }
 

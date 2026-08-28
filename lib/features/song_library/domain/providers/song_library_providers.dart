@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/dummy_song_data.dart';
 import '../../data/repositories/song_repository_impl.dart';
@@ -37,11 +38,13 @@ final filteredSongsProvider = FutureProvider<List<Song>>((ref) async {
     return await repository.searchOnlineCatalog(query);
   }
 
-  return await repository.searchSongs(
+  final results = await repository.searchSongs(
     query,
     category,
     includeOnline: false,
   );
+  final sorted = [...results]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  return sorted;
 });
 
 /// Checks whether a given song (by title & artist) is saved in local library
@@ -65,4 +68,146 @@ final songByIdProvider = FutureProvider.family<Song?, String>((ref, songId) asyn
   if (foundOnline != null) return foundOnline;
 
   return DummySongData.songList.where((s) => s.id == songId).firstOrNull;
+});
+
+/// State model for High-Performance Online Song Infinite Scroll Pagination
+@immutable
+class OnlineSongsPaginationState {
+  final List<Song> songs;
+  final int currentPage;
+  final bool hasMore;
+  final bool isLoadingFirstPage;
+  final bool isLoadingMore;
+  final String? selectedLetter;
+  final String searchQuery;
+  final String? errorMessage;
+
+  const OnlineSongsPaginationState({
+    this.songs = const [],
+    this.currentPage = 1,
+    this.hasMore = true,
+    this.isLoadingFirstPage = false,
+    this.isLoadingMore = false,
+    this.selectedLetter,
+    this.searchQuery = '',
+    this.errorMessage,
+  });
+
+  OnlineSongsPaginationState copyWith({
+    List<Song>? songs,
+    int? currentPage,
+    bool? hasMore,
+    bool? isLoadingFirstPage,
+    bool? isLoadingMore,
+    String? selectedLetter,
+    String? searchQuery,
+    String? errorMessage,
+  }) {
+    return OnlineSongsPaginationState(
+      songs: songs ?? this.songs,
+      currentPage: currentPage ?? this.currentPage,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingFirstPage: isLoadingFirstPage ?? this.isLoadingFirstPage,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      selectedLetter: selectedLetter != null
+          ? (selectedLetter.isEmpty ? null : selectedLetter)
+          : this.selectedLetter,
+      searchQuery: searchQuery ?? this.searchQuery,
+      errorMessage: errorMessage,
+    );
+  }
+}
+
+/// StateNotifier handling debounced searching, infinite scrolling, and A-Z alphabet filtering
+class OnlineSongsPaginationNotifier extends StateNotifier<OnlineSongsPaginationState> {
+  final SongRepository repository;
+
+  OnlineSongsPaginationNotifier(this.repository) : super(const OnlineSongsPaginationState()) {
+    fetchFirstPage();
+  }
+
+  Future<void> fetchFirstPage({String? query}) async {
+    final effectiveQuery = query ?? state.searchQuery;
+
+    state = state.copyWith(
+      isLoadingFirstPage: true,
+      errorMessage: null,
+      searchQuery: effectiveQuery,
+    );
+
+    try {
+      final results = await repository.searchOnlineCatalog(
+        effectiveQuery,
+        page: 1,
+        limit: 50,
+      );
+
+      state = state.copyWith(
+        songs: results,
+        currentPage: 1,
+        hasMore: results.length >= 50,
+        isLoadingFirstPage: false,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoadingFirstPage: false,
+        errorMessage: e.toString(),
+      );
+    }
+  }
+
+  Future<void> fetchNextPage() async {
+    if (state.isLoadingMore || state.isLoadingFirstPage || !state.hasMore) {
+      return;
+    }
+
+    state = state.copyWith(isLoadingMore: true);
+
+    try {
+      final nextPage = state.currentPage + 1;
+      final newResults = await repository.searchOnlineCatalog(
+        state.searchQuery,
+        page: nextPage,
+        limit: 50,
+      );
+
+      final existingKeys = state.songs
+          .map((s) => '${s.title.toLowerCase().trim()}_${s.artist.toLowerCase().trim()}')
+          .toSet();
+
+      final deduplicatedNew = newResults.where((s) =>
+          !existingKeys.contains('${s.title.toLowerCase().trim()}_${s.artist.toLowerCase().trim()}')).toList();
+
+      state = state.copyWith(
+        songs: [...state.songs, ...deduplicatedNew],
+        currentPage: nextPage,
+        hasMore: newResults.length >= 50,
+        isLoadingMore: false,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoadingMore: false,
+        errorMessage: e.toString(),
+      );
+    }
+  }
+
+  void selectLetter(String? letter) {
+    state = state.copyWith(selectedLetter: letter);
+  }
+
+  void setSearchQuery(String query) {
+    fetchFirstPage(query: query);
+  }
+
+  Future<void> refresh() async {
+    await fetchFirstPage();
+  }
+}
+
+final onlineSongsPaginationProvider =
+    StateNotifierProvider<OnlineSongsPaginationNotifier, OnlineSongsPaginationState>((ref) {
+  ref.watch(libraryRefreshTriggerProvider);
+  final repository = ref.watch(songRepositoryProvider);
+  return OnlineSongsPaginationNotifier(repository);
 });

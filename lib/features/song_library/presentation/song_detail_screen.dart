@@ -196,6 +196,34 @@ class SongDetailScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 12),
 
+                          // Read-Only / Editable indicator
+                          if (!isSavedInLibrary)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.info_outline_rounded, color: Color(0xFF3B82F6), size: 18),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Online Preview (Read-Only). Save this song to edit chords & sync with setlists.',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
                           // 4. ChordPro Interactive Viewer
                           Container(
                             width: double.infinity,
@@ -229,9 +257,11 @@ class SongDetailScreen extends ConsumerWidget {
               right: 0,
               child: _SongDetailHeader(
                 title: song.title,
-                onEdit: () {
-                  context.push('/songs/${song.id}/edit', extra: song);
-                },
+                onEdit: isSavedInLibrary
+                    ? () {
+                        context.push('/songs/${song.id}/edit', extra: song);
+                      }
+                    : null,
                 onDelete: isSavedInLibrary ? () => _confirmDeleteSong(context, ref, song) : null,
               ),
             ),

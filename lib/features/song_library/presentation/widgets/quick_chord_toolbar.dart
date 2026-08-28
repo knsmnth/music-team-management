@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/services/chord_transposer.dart';
 
@@ -82,7 +81,7 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Add Chord to Bar',
-          style: GoogleFonts.plusJakartaSans(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 18,
             color: isDark ? AppTheme.textLight : AppTheme.textDark,
@@ -94,7 +93,7 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
           children: [
             Text(
               'Enter a chord to add into your quick chord bar line-up:',
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 fontSize: 13,
                 color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
@@ -104,17 +103,14 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
               controller: controller,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 color: isDark ? AppTheme.textLight : AppTheme.textDark,
               ),
               decoration: InputDecoration(
                 hintText: 'e.g. Dsus4, Cmaj7, G/B, F#m7',
-                hintStyle: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF94A3B8),
-                  fontWeight: FontWeight.normal,
-                ),
+                hintStyle: AppTheme.placeholderHintStyle(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -243,14 +239,14 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
                         width: 1.2,
                       ),
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.add_rounded, size: 16, color: AppTheme.primaryColor),
-                        const SizedBox(width: 2),
+                        Icon(Icons.add_rounded, size: 16, color: AppTheme.primaryColor),
+                        SizedBox(width: 2),
                         Text(
                           'Add',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: AppTheme.primaryColor,
@@ -279,13 +275,13 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
                   color: _isDeleteMode
-                      ? const Color(0xFFEF4444).withValues(alpha: 0.2)
+                      ? const Color(0xFFEF4444).withValues(alpha: 0.15)
                       : (isDark ? const Color(0xFF1E293B) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: _isDeleteMode
                         ? const Color(0xFFEF4444)
-                        : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                 ),
                 child: Row(
@@ -300,12 +296,12 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
                     ),
                     if (_isDeleteMode) ...[
                       const SizedBox(width: 4),
-                      Text(
+                      const Text(
                         'Done',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
+                        style: TextStyle(
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFFEF4444),
+                          color: Color(0xFFEF4444),
                         ),
                       ),
                     ],
@@ -345,12 +341,9 @@ class _ChordChip extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: EdgeInsets.symmetric(
-                horizontal: isDeleteMode ? 14 : 11,
-                vertical: 4,
-              ),
+            Container(
+              constraints: const BoxConstraints(minWidth: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: isDeleteMode
                     ? const Color(0xFFEF4444).withValues(alpha: 0.12)
@@ -358,13 +351,13 @@ class _ChordChip extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isDeleteMode
-                      ? const Color(0xFFEF4444).withValues(alpha: 0.6)
+                      ? const Color(0xFFEF4444)
                       : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                  width: isDeleteMode ? 1.2 : 1,
+                  width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
+                    color: Colors.black.withValues(alpha: 0.04),
                     blurRadius: 2,
                     offset: const Offset(0, 1),
                   ),
@@ -373,7 +366,7 @@ class _ChordChip extends StatelessWidget {
               child: Center(
                 child: Text(
                   chord,
-                  style: GoogleFonts.robotoMono(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: isDeleteMode
@@ -440,7 +433,7 @@ class _SectionTagChip extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: GoogleFonts.plusJakartaSans(
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.primaryColor,

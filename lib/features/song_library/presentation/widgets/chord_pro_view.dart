@@ -87,7 +87,7 @@ class ChordProView extends StatelessWidget {
         ),
         child: Text(
           headerText.toUpperCase(),
-          style: GoogleFonts.plusJakartaSans(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.8,
@@ -112,7 +112,7 @@ class ChordProView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 3.0),
         child: Text(
           fullText,
-          style: GoogleFonts.robotoMono(
+          style: TextStyle(
             fontSize: fontSize,
             height: 1.5,
             color: isDark ? AppTheme.textLight : const Color(0xFF1E293B),
@@ -137,38 +137,36 @@ class ChordProView extends StatelessWidget {
     final chordColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     final lyricColor = isDark ? AppTheme.textLight : const Color(0xFF0F172A);
 
-    return IntrinsicWidth(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Chord label
-          if (showChords)
-            Container(
-              height: 20,
-              alignment: Alignment.bottomLeft,
-              child: segment.hasChord
-                  ? Text(
-                      segment.chord!,
-                      style: GoogleFonts.robotoMono(
-                        fontSize: fontSize - 1,
-                        fontWeight: FontWeight.w700,
-                        color: chordColor,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          // Lyric text
-          Text(
-            segment.text.isEmpty && segment.hasChord ? '  ' : segment.text,
-            style: GoogleFonts.robotoMono(
-              fontSize: fontSize,
-              height: 1.2,
-              color: lyricColor,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Chord label
+        if (showChords)
+          Container(
+            height: 20,
+            alignment: Alignment.bottomLeft,
+            child: segment.hasChord
+                ? Text(
+                    segment.chord!,
+                    style: TextStyle(
+                      fontSize: fontSize - 1,
+                      fontWeight: FontWeight.w700,
+                      color: chordColor,
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
-        ],
-      ),
+        // Lyric text
+        Text(
+          segment.text.isEmpty && segment.hasChord ? '  ' : segment.text,
+          style: TextStyle(
+            fontSize: fontSize,
+            height: 1.2,
+            color: lyricColor,
+          ),
+        ),
+      ],
     );
   }
 }
