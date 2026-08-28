@@ -22,7 +22,7 @@ class MockAuthRepository implements AuthRepository {
     }
 
     if (email == 'alex@church.org') {
-      currentUser = const UserProfile(
+      currentUser = UserProfile(
         id: 'user_md_01',
         name: 'Pastor Alex',
         email: 'alex@church.org',
@@ -35,7 +35,7 @@ class MockAuthRepository implements AuthRepository {
       id: 'user_gen',
       name: 'User',
       email: email,
-      roles: const {TeamRole.singer},
+      roles: {TeamRole.singer},
     );
     return currentUser!;
   }

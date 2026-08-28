@@ -373,7 +373,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       hintText: hint,
       hintStyle: GoogleFonts.plusJakartaSans(
         fontSize: 14,
-        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+        fontWeight: FontWeight.normal,
+        color: isDark
+            ? const Color(0xFF94A3B8).withValues(alpha: 0.38)
+            : const Color(0xFF64748B).withValues(alpha: 0.45),
       ),
       filled: true,
       fillColor: isDark

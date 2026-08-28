@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,11 +7,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/user_avatar_view.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
+import '../../../service_calendar/data/repositories/event_repository_impl.dart';
 import '../../data/datasources/supabase_profile_data_source.dart';
+import '../../data/datasources/supabase_team_role_data_source.dart';
 import '../../domain/entities/team_role.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/providers/profile_provider.dart';
+import '../../domain/providers/team_role_provider.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
@@ -46,7 +51,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 subtitle: Text('Pick photo & adjust crop / zoom', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
                 onTap: () async {
                   Navigator.pop(modalContext);
-                  final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+                  final XFile? image = await _picker.pickImage(
+                    source: ImageSource.gallery,
+                    maxWidth: 400,
+                    maxHeight: 400,
+                    imageQuality: 75,
+                  );
                   if (image != null) {
                     _openCropZoomAdjustModal(user, File(image.path));
                   }
@@ -136,9 +146,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
                 ElevatedButton.icon(
                   onPressed: () async {
-                    final updated = user.copyWith(profileImageUrl: imageFile.path);
+                    String finalUrl = imageFile.path;
+                    try {
+                      final bytes = await imageFile.readAsBytes();
+                      final base64String = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+                      finalUrl = base64String;
+                    } catch (_) {}
+
+                    final updated = user.copyWith(profileImageUrl: finalUrl);
                     ref.read(authProvider.notifier).updateActiveProfile(updated);
                     await ref.read(supabaseProfileDataSourceProvider).upsertProfile(updated);
+                    ref.read(profilesRefreshTriggerProvider.notifier).state++;
+                    ref.read(eventsRefreshTriggerProvider.notifier).state++;
                     if (context.mounted) {
                       Navigator.of(dialogContext).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -155,6 +174,72 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           },
         );
       },
+    );
+  }
+
+  void _openAccountInfoModal(UserProfile user) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final nameController = TextEditingController(text: user.name);
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Account Information', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'Full Name',
+                prefixIcon: Icon(Icons.person_outline_rounded),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              readOnly: true,
+              controller: TextEditingController(text: user.email),
+              decoration: const InputDecoration(
+                labelText: 'Email Address',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Assigned Roles: ${user.roles.isEmpty ? 'General Member' : user.roles.map((r) => r.displayName).join(', ')}',
+              style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textSlate),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final newName = nameController.text.trim();
+              if (newName.isNotEmpty) {
+                final updated = user.copyWith(name: newName);
+                ref.read(authProvider.notifier).updateActiveProfile(updated);
+                await ref.read(supabaseProfileDataSourceProvider).upsertProfile(updated);
+                ref.read(profilesRefreshTriggerProvider.notifier).state++;
+                ref.read(eventsRefreshTriggerProvider.notifier).state++;
+                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Account profile updated!'), behavior: SnackBarBehavior.floating),
+                  );
+                }
+              }
+            },
+            child: const Text('Save Changes'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -203,8 +288,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 final updated = user.copyWith(profileImageUrl: controller.text.trim());
                 ref.read(authProvider.notifier).updateActiveProfile(updated);
                 await ref.read(supabaseProfileDataSourceProvider).upsertProfile(updated);
-                if (context.mounted) {
+                ref.read(profilesRefreshTriggerProvider.notifier).state++;
+                ref.read(eventsRefreshTriggerProvider.notifier).state++;
+                if (dialogContext.mounted) {
                   Navigator.of(dialogContext).pop();
+                }
+                if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Updated profile photo!'), behavior: SnackBarBehavior.floating),
                   );
@@ -380,13 +469,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     final isSelf = member.id == ref.read(authProvider)?.id;
 
                     return ListTile(
-                      leading: CircleAvatar(
-                        backgroundImage: member.profileImageUrl != null && member.profileImageUrl!.startsWith('http')
-                            ? NetworkImage(member.profileImageUrl!)
-                            : (member.profileImageUrl != null && File(member.profileImageUrl!).existsSync()
-                                ? FileImage(File(member.profileImageUrl!)) as ImageProvider
-                                : null),
-                        child: member.profileImageUrl == null ? Text(member.name[0]) : null,
+                      leading: UserAvatarView(
+                        avatarUrl: member.profileImageUrl,
+                        name: member.name,
+                        radius: 20,
                       ),
                       title: Row(
                         children: [
@@ -427,6 +513,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   void _openToggleMemberRoleDialog(UserProfile member) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rawRoles = ref.read(allTeamRolesProvider).value ?? TeamRole.values;
+    final liveRoles = List<TeamRole>.from(rawRoles)
+      ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
     Set<TeamRole> currentRoles = Set.from(member.roles);
 
     showDialog(
@@ -441,11 +530,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 width: double.maxFinite,
                 child: ListView(
                   shrinkWrap: true,
-                  children: TeamRole.values.map((role) {
+                  children: liveRoles.map((role) {
                     final isChecked = currentRoles.contains(role);
                     return CheckboxListTile(
                       title: Text(role.displayName, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600)),
-                      subtitle: role.isDepartmental ? Text('Departmental Presentation', style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppTheme.primaryColor)) : null,
+                      subtitle: role.isDepartmental
+                          ? Text('Departmental Presentation', style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppTheme.primaryColor))
+                          : (role.isCustom
+                              ? Text('Custom Role', style: GoogleFonts.plusJakartaSans(fontSize: 10, color: const Color(0xFF8B5CF6)))
+                              : null),
                       value: isChecked,
                       onChanged: (val) {
                         setStateDialog(() {
@@ -487,6 +580,271 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
   }
 
+  void _openManageTeamRolesModal() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final teamRolesAsync = ref.watch(allTeamRolesProvider);
+            final roles = teamRolesAsync.value ?? TeamRole.values;
+
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.85,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Manage Available Roles',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    'Add or delete roles available for event rosters and member duty assignments',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // + Add New Role Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openAddNewRoleDialog(sheetContext),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        'Add New Role to Roster',
+                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: roles.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final role = roles[index];
+
+                        return ListTile(
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: role.isCustom
+                                ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
+                                : AppTheme.primaryColor.withValues(alpha: 0.15),
+                            child: Icon(
+                              role.isCustom ? Icons.auto_awesome_rounded : Icons.work_outline_rounded,
+                              size: 16,
+                              color: role.isCustom ? const Color(0xFF8B5CF6) : AppTheme.primaryColor,
+                            ),
+                          ),
+                          title: Text(
+                            role.displayName,
+                            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 14),
+                          ),
+                          subtitle: Text(
+                            role.isCustom ? 'Custom Role • Available on Roster' : 'Standard Role • System Default',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              color: role.isCustom ? const Color(0xFF8B5CF6) : AppTheme.textSlate,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20),
+                            tooltip: 'Delete "${role.displayName}"',
+                            onPressed: () => _confirmDeleteRole(sheetContext, role),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        final ds = ref.read(supabaseTeamRoleDataSourceProvider);
+                        await ds.restoreDefaultRoles();
+                        ref.read(teamRolesRefreshTriggerProvider.notifier).state++;
+                        ref.invalidate(allTeamRolesProvider);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Restored standard default roles'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.restore_rounded, size: 16),
+                      label: Text(
+                        'Restore Default Roles',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openAddNewRoleDialog(BuildContext parentContext) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final roleNameController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Add New Team Role',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Enter the name of the role (e.g. Percussionist, Violinist, Sound Engineer, Usher).',
+                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textSlate),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: roleNameController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Role Title *',
+                  hintText: 'e.g. Violinist',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final input = roleNameController.text.trim();
+                if (input.isEmpty) return;
+
+                Navigator.of(dialogContext).pop();
+                final ds = ref.read(supabaseTeamRoleDataSourceProvider);
+                final createdRole = await ds.addTeamRole(input);
+
+                ref.read(teamRolesRefreshTriggerProvider.notifier).state++;
+                ref.invalidate(allTeamRolesProvider);
+
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Added "${createdRole.displayName}" to roster & profile duties!'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Add Role'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDeleteRole(BuildContext parentContext, TeamRole role) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 22),
+            const SizedBox(width: 8),
+            Text(
+              'Delete Role',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to remove "${role.displayName}" from available roster roles?',
+          style: GoogleFonts.plusJakartaSans(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final ds = ref.read(supabaseTeamRoleDataSourceProvider);
+      await ds.deleteTeamRole(role);
+
+      ref.read(teamRolesRefreshTriggerProvider.notifier).state++;
+      ref.invalidate(allTeamRolesProvider);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Removed "${role.displayName}" from roster roles'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -498,7 +856,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
 
     final avatarUrl = user.profileImageUrl;
-    final userInitial = user.name.isNotEmpty ? user.name.substring(0, 1).toUpperCase() : 'U';
 
     return Scaffold(
       appBar: AppBar(
@@ -514,17 +871,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             // Avatar & Name Card
             Stack(
               children: [
-                CircleAvatar(
+                UserAvatarView(
+                  avatarUrl: avatarUrl,
+                  name: user.name,
                   radius: 52,
-                  backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
-                  backgroundImage: (avatarUrl != null && avatarUrl.startsWith('http'))
-                      ? NetworkImage(avatarUrl)
-                      : (avatarUrl != null && avatarUrl.isNotEmpty && File(avatarUrl).existsSync()
-                          ? FileImage(File(avatarUrl)) as ImageProvider
-                          : null),
-                  child: (avatarUrl == null || avatarUrl.isEmpty)
-                      ? Text(userInitial, style: GoogleFonts.plusJakartaSans(fontSize: 32, fontWeight: FontWeight.bold, color: AppTheme.primaryColor))
-                      : null,
+                  fontSize: 32,
                 ),
                 Positioned(
                   bottom: 0,
@@ -593,12 +944,24 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                 ),
-                child: ListTile(
-                  leading: const Icon(Icons.manage_accounts_rounded, color: AppTheme.primaryColor),
-                  title: Text('Assign Team Member Duties', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: Text('Manage service duties & positions for all profiles', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: _openManageMemberRolesModal,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.manage_accounts_rounded, color: AppTheme.primaryColor),
+                      title: Text('Assign Team Member Duties', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
+                      subtitle: Text('Manage service duties & positions for all profiles', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _openManageMemberRolesModal,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.badge_rounded, color: Color(0xFF8B5CF6)),
+                      title: Text('Manage Available Team Roles', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
+                      subtitle: Text('Add, edit, or remove roles for rosters & profiles', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _openManageTeamRolesModal,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 24),
@@ -622,21 +985,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     leading: const Icon(Icons.person_outline_rounded, color: AppTheme.primaryColor),
                     title: Text('Account Information', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: Text('Name, email address & permissions', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
-                    onTap: () {
-                      showDialog(
-                        context: context,
-                        builder: (dialogContext) => AlertDialog(
-                          title: const Text('Account Details'),
-                          content: Text('Name: ${user.name}\nEmail: ${user.email}\nID: ${user.id}'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(dialogContext).pop(),
-                              child: const Text('Close'),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                    onTap: () => _openAccountInfoModal(user),
                   ),
                   const Divider(height: 1),
                   ListTile(

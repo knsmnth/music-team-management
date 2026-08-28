@@ -16,7 +16,7 @@ class SupabaseProfileDataSourceImpl implements SupabaseProfileDataSource {
 
   SupabaseProfileDataSourceImpl(this.client);
 
-  static const List<UserProfile> _fallbackProfiles = [
+  static final List<UserProfile> _fallbackProfiles = [
     UserProfile(
       id: '17609b5d-9e99-4b8a-a816-022ccabf193f',
       name: 'Pastor Alex',
@@ -81,8 +81,16 @@ class SupabaseProfileDataSourceImpl implements SupabaseProfileDataSource {
       final supabase = client ?? Supabase.instance.client;
       final response = await supabase.from('profiles').select().order('name', ascending: true);
       final list = response as List<dynamic>;
-      if (list.isEmpty) return _fallbackProfiles;
-      return list.map((json) => UserProfileModel.fromJson(Map<String, dynamic>.from(json))).toList();
+      final fetched = list.map((json) => UserProfileModel.fromJson(Map<String, dynamic>.from(json))).toList();
+      for (final p in fetched) {
+        final idx = _fallbackProfiles.indexWhere((f) => f.id == p.id);
+        if (idx >= 0) {
+          _fallbackProfiles[idx] = p;
+        } else {
+          _fallbackProfiles.add(p);
+        }
+      }
+      return fetched;
     } catch (e, stack) {
       debugPrint('[SupabaseProfileDataSource] Error fetching profiles: $e\n$stack');
       return _fallbackProfiles;
@@ -106,10 +114,23 @@ class SupabaseProfileDataSourceImpl implements SupabaseProfileDataSource {
 
   @override
   Future<void> upsertProfile(UserProfile profile) async {
+    final idx = _fallbackProfiles.indexWhere((p) =>
+        p.id == profile.id ||
+        (p.email.isNotEmpty && p.email.toLowerCase() == profile.email.toLowerCase()) ||
+        p.name.trim().toLowerCase() == profile.name.trim().toLowerCase());
+    if (idx >= 0) {
+      _fallbackProfiles[idx] = profile;
+    } else {
+      _fallbackProfiles.add(profile);
+    }
+
     try {
       final supabase = client ?? Supabase.instance.client;
       final model = UserProfileModel.fromEntity(profile);
-      await supabase.from('profiles').upsert(model.toSupabaseJson());
+      await supabase.from('profiles').upsert(
+        model.toSupabaseJson(),
+        onConflict: 'id',
+      );
       debugPrint('[SupabaseProfileDataSource] Successfully upserted profile: ${profile.name}');
     } catch (e, stack) {
       debugPrint('[SupabaseProfileDataSource] Error upserting profile ${profile.id}: $e\n$stack');

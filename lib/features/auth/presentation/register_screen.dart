@@ -296,7 +296,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       hintText: hint,
       hintStyle: GoogleFonts.plusJakartaSans(
         fontSize: 14,
-        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+        fontWeight: FontWeight.normal,
+        color: isDark
+            ? const Color(0xFF94A3B8).withValues(alpha: 0.38)
+            : const Color(0xFF64748B).withValues(alpha: 0.45),
       ),
       filled: true,
       fillColor: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.6) : const Color(0xFFF8FAFC),
