@@ -3,6 +3,85 @@ import '../../../song_library/data/models/song_model.dart';
 import '../../../song_library/domain/entities/song.dart';
 
 @immutable
+class SetlistVideoAttachment {
+  final String id;
+  final String url;
+  final String title;
+  final String? thumbnailUrl;
+  final String? videoId;
+  final String? addedBy;
+  final DateTime createdAt;
+
+  const SetlistVideoAttachment({
+    required this.id,
+    required this.url,
+    required this.title,
+    this.thumbnailUrl,
+    this.videoId,
+    this.addedBy,
+    required this.createdAt,
+  });
+
+  SetlistVideoAttachment copyWith({
+    String? id,
+    String? url,
+    String? title,
+    String? thumbnailUrl,
+    String? videoId,
+    String? addedBy,
+    DateTime? createdAt,
+  }) {
+    return SetlistVideoAttachment(
+      id: id ?? this.id,
+      url: url ?? this.url,
+      title: title ?? this.title,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      videoId: videoId ?? this.videoId,
+      addedBy: addedBy ?? this.addedBy,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'url': url,
+      'title': title,
+      'thumbnail_url': thumbnailUrl,
+      'video_id': videoId,
+      'added_by': addedBy,
+      'created_at': createdAt.toIso8601String(),
+    };
+  }
+
+  factory SetlistVideoAttachment.fromJson(Map<String, dynamic> json) {
+    return SetlistVideoAttachment(
+      id: json['id'] as String? ?? 'vid_${DateTime.now().microsecondsSinceEpoch}',
+      url: json['url'] as String? ?? '',
+      title: json['title'] as String? ?? 'YouTube Reference Video',
+      thumbnailUrl: json['thumbnail_url'] as String? ?? json['thumbnailUrl'] as String?,
+      videoId: json['video_id'] as String? ?? json['videoId'] as String?,
+      addedBy: json['added_by'] as String? ?? json['addedBy'] as String?,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetlistVideoAttachment &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          url == other.url &&
+          title == other.title;
+
+  @override
+  int get hashCode => id.hashCode ^ url.hashCode ^ title.hashCode;
+}
+
+@immutable
 class SetlistViewer {
   final String userId;
   final String name;
@@ -162,6 +241,7 @@ class Setlist {
   final String? coverImageUrl;
   final List<SetlistCategory> categories;
   final List<SetlistViewer> viewers;
+  final List<SetlistVideoAttachment> videoAttachments;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -176,6 +256,7 @@ class Setlist {
     this.coverImageUrl,
     required this.categories,
     this.viewers = const [],
+    this.videoAttachments = const [],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -188,7 +269,7 @@ class Setlist {
       eventId: eventId,
       eventTitle: eventTitle,
       eventDate: eventDate ?? now,
-      title: eventTitle.isNotEmpty ? '$eventTitle Song List' : 'Sunday Service Song List',
+      title: eventTitle.isNotEmpty ? '$eventTitle Song List' : '',
       status: 'Ready',
       createdBy: '',
       coverImageUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
@@ -207,6 +288,7 @@ class Setlist {
         ),
       ],
       viewers: const [],
+      videoAttachments: const [],
       createdAt: now,
       updatedAt: now,
     );
@@ -241,6 +323,7 @@ class Setlist {
     String? coverImageUrl,
     List<SetlistCategory>? categories,
     List<SetlistViewer>? viewers,
+    List<SetlistVideoAttachment>? videoAttachments,
     DateTime? createdAt,
     DateTime? updatedAt,
     // legacy parameters
@@ -271,6 +354,7 @@ class Setlist {
       coverImageUrl: coverImageUrl ?? this.coverImageUrl,
       categories: updatedCategories,
       viewers: viewers ?? this.viewers,
+      videoAttachments: videoAttachments ?? this.videoAttachments,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -288,6 +372,7 @@ class Setlist {
       'cover_image_url': coverImageUrl,
       'categories': categories.map((c) => c.toJson()).toList(),
       'viewers': viewers.map((v) => v.toJson()).toList(),
+      'video_attachments': videoAttachments.map((v) => v.toJson()).toList(),
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -296,6 +381,11 @@ class Setlist {
   factory Setlist.fromJson(Map<String, dynamic> json) {
     final rawCategories = json['categories'] as List<dynamic>? ?? [];
     final rawViewers = json['viewers'] as List<dynamic>? ?? [];
+    final rawVideos = json['video_attachments'] as List<dynamic>? ??
+        json['videoAttachments'] as List<dynamic>? ??
+        json['youtube_videos'] as List<dynamic>? ??
+        json['youtubeVideos'] as List<dynamic>? ??
+        [];
 
     return Setlist(
       id: json['id'] as String? ?? '',
@@ -313,6 +403,9 @@ class Setlist {
           .toList(),
       viewers: rawViewers
           .map((v) => SetlistViewer.fromJson(v as Map<String, dynamic>))
+          .toList(),
+      videoAttachments: rawVideos
+          .map((v) => SetlistVideoAttachment.fromJson(v as Map<String, dynamic>))
           .toList(),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
@@ -332,7 +425,8 @@ class Setlist {
           eventId == other.eventId &&
           title == other.title &&
           listEquals(categories, other.categories) &&
-          listEquals(viewers, other.viewers);
+          listEquals(viewers, other.viewers) &&
+          listEquals(videoAttachments, other.videoAttachments);
 
   @override
   int get hashCode =>
@@ -340,5 +434,6 @@ class Setlist {
       eventId.hashCode ^
       title.hashCode ^
       categories.hashCode ^
-      viewers.hashCode;
+      viewers.hashCode ^
+      videoAttachments.hashCode;
 }

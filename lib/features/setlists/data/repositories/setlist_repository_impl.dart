@@ -63,7 +63,9 @@ final allSetlistsProvider = FutureProvider<List<Setlist>>((ref) async {
 final setlistByIdProvider = FutureProvider.family<Setlist?, String>((ref, id) async {
   ref.watch(setlistsRefreshTriggerProvider);
   final repo = ref.watch(setlistRepositoryProvider);
-  return await repo.getSetlistById(id);
+  final direct = await repo.getSetlistById(id);
+  if (direct != null) return direct;
+  return await repo.getSetlistByEventId(id);
 });
 
 final setlistByEventIdProvider = FutureProvider.family<Setlist?, String>((ref, eventId) async {

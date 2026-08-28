@@ -49,6 +49,17 @@ class SetlistNotifier extends FamilyNotifier<Setlist, String> {
     );
   }
 
+  void reorderCategories(int oldIndex, int newIndex) {
+    var index = newIndex;
+    if (oldIndex < index) index -= 1;
+    final list = [...state.categories];
+    if (oldIndex >= 0 && oldIndex < list.length && index >= 0 && index <= list.length) {
+      final item = list.removeAt(oldIndex);
+      list.insert(index, item);
+      state = state.copyWith(categories: list);
+    }
+  }
+
   void removeCategory(String categoryId) {
     final updated = state.categories.where((c) => c.id != categoryId).toList();
     state = state.copyWith(categories: updated);
@@ -95,6 +106,18 @@ class SetlistNotifier extends FamilyNotifier<Setlist, String> {
     }).toList();
 
     state = state.copyWith(categories: updatedCategories);
+  }
+
+  void addVideoAttachment(SetlistVideoAttachment attachment) {
+    state = state.copyWith(
+      videoAttachments: [...state.videoAttachments, attachment],
+    );
+  }
+
+  void removeVideoAttachment(String attachmentId) {
+    state = state.copyWith(
+      videoAttachments: state.videoAttachments.where((v) => v.id != attachmentId).toList(),
+    );
   }
 
   Future<Setlist> saveSetlist({String? createdBy}) async {
