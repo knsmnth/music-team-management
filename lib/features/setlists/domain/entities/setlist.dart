@@ -1,27 +1,325 @@
 import 'package:flutter/foundation.dart';
+import '../../../song_library/data/models/song_model.dart';
 import '../../../song_library/domain/entities/song.dart';
 
 @immutable
-class Setlist {
-  final String eventId;
-  final List<Song> fastSongs;
-  final List<Song> slowSongs;
+class SetlistViewer {
+  final String userId;
+  final String name;
+  final String role;
+  final String? avatarUrl;
+  final DateTime viewedAt;
 
-  const Setlist({
-    required this.eventId,
-    required this.fastSongs,
-    required this.slowSongs,
+  const SetlistViewer({
+    required this.userId,
+    required this.name,
+    this.role = 'Member',
+    this.avatarUrl,
+    required this.viewedAt,
   });
 
+  SetlistViewer copyWith({
+    String? userId,
+    String? name,
+    String? role,
+    String? avatarUrl,
+    DateTime? viewedAt,
+  }) {
+    return SetlistViewer(
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      role: role ?? this.role,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      viewedAt: viewedAt ?? this.viewedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'user_id': userId,
+      'name': name,
+      'role': role,
+      'avatar_url': avatarUrl,
+      'viewed_at': viewedAt.toIso8601String(),
+    };
+  }
+
+  factory SetlistViewer.fromJson(Map<String, dynamic> json) {
+    return SetlistViewer(
+      userId: json['user_id'] as String? ?? json['userId'] as String? ?? '',
+      name: json['name'] as String? ?? 'Team Member',
+      role: json['role'] as String? ?? 'Member',
+      avatarUrl: json['avatar_url'] as String? ?? json['avatarUrl'] as String?,
+      viewedAt: json['viewed_at'] != null
+          ? DateTime.tryParse(json['viewed_at'].toString()) ?? DateTime.now()
+          : (json['viewedAt'] != null
+              ? DateTime.tryParse(json['viewedAt'].toString()) ?? DateTime.now()
+              : DateTime.now()),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetlistViewer &&
+          runtimeType == other.runtimeType &&
+          userId == other.userId;
+
+  @override
+  int get hashCode => userId.hashCode;
+}
+
+@immutable
+class SetlistCategory {
+  final String id;
+  final String name;
+  final String icon;
+  final List<Song> songs;
+  final int? colorHex;
+
+  const SetlistCategory({
+    required this.id,
+    required this.name,
+    this.icon = '🎵',
+    required this.songs,
+    this.colorHex,
+  });
+
+  /// Helper to return a clean category name stripped of duplicate leading emoji
+  String get cleanName {
+    var cleaned = name.trim();
+    if (icon.isNotEmpty && cleaned.startsWith(icon)) {
+      cleaned = cleaned.substring(icon.length).trim();
+    }
+    final emojiRegex = RegExp(
+      r'^[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}⚡🕊️🎵✨📖🎸🎹🥁🙌]+\s*',
+      unicode: true,
+    );
+    cleaned = cleaned.replaceFirst(emojiRegex, '').trim();
+    return cleaned.isNotEmpty ? cleaned : name;
+  }
+
+  SetlistCategory copyWith({
+    String? id,
+    String? name,
+    String? icon,
+    List<Song>? songs,
+    int? colorHex,
+  }) {
+    return SetlistCategory(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      icon: icon ?? this.icon,
+      songs: songs ?? this.songs,
+      colorHex: colorHex ?? this.colorHex,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': cleanName,
+      'icon': icon,
+      'songs': songs.map((s) => SongModel.fromEntity(s).toJson()).toList(),
+      'color_hex': colorHex,
+    };
+  }
+
+  factory SetlistCategory.fromJson(Map<String, dynamic> json) {
+    final rawSongs = json['songs'] as List<dynamic>? ?? [];
+    return SetlistCategory(
+      id: json['id'] as String? ?? UniqueKey().toString(),
+      name: json['name'] as String? ?? 'Category',
+      icon: json['icon'] as String? ?? '🎵',
+      songs: rawSongs.map((s) => SongModel.fromJson(s as Map<String, dynamic>)).toList(),
+      colorHex: json['color_hex'] as int?,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetlistCategory &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          icon == other.icon &&
+          listEquals(songs, other.songs);
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode ^ icon.hashCode ^ songs.hashCode;
+}
+
+@immutable
+class Setlist {
+  final String id;
+  final String eventId;
+  final String eventTitle;
+  final DateTime? eventDate;
+  final String title;
+  final String status;
+  final String createdBy;
+  final String? coverImageUrl;
+  final List<SetlistCategory> categories;
+  final List<SetlistViewer> viewers;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const Setlist({
+    required this.id,
+    required this.eventId,
+    this.eventTitle = '',
+    this.eventDate,
+    required this.title,
+    this.status = 'Ready',
+    this.createdBy = '',
+    this.coverImageUrl,
+    required this.categories,
+    this.viewers = const [],
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  /// Factory for a default empty setlist for an event
+  factory Setlist.initial({required String eventId, String eventTitle = '', DateTime? eventDate}) {
+    final now = DateTime.now();
+    return Setlist(
+      id: 'setlist_${now.microsecondsSinceEpoch}',
+      eventId: eventId,
+      eventTitle: eventTitle,
+      eventDate: eventDate ?? now,
+      title: eventTitle.isNotEmpty ? '$eventTitle Song List' : 'Sunday Service Song List',
+      status: 'Ready',
+      createdBy: '',
+      coverImageUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+      categories: const [
+        SetlistCategory(
+          id: 'fast_songs',
+          name: 'Fast Songs (Praise)',
+          icon: '⚡',
+          songs: [],
+        ),
+        SetlistCategory(
+          id: 'slow_songs',
+          name: 'Slow Songs (Worship)',
+          icon: '🕊️',
+          songs: [],
+        ),
+      ],
+      viewers: const [],
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  // Compatibility getters for legacy callers
+  List<Song> get fastSongs => categories
+      .firstWhere(
+        (c) => c.name.toLowerCase().contains('fast'),
+        orElse: () => const SetlistCategory(id: 'fast', name: 'Fast Songs', icon: '⚡', songs: []),
+      )
+      .songs;
+
+  List<Song> get slowSongs => categories
+      .firstWhere(
+        (c) => c.name.toLowerCase().contains('slow'),
+        orElse: () => const SetlistCategory(id: 'slow', name: 'Slow Songs', icon: '🕊️', songs: []),
+      )
+      .songs;
+
+  List<Song> get allSongs => categories.expand((c) => c.songs).toList();
+  int get songCount => allSongs.length;
+
   Setlist copyWith({
+    String? id,
     String? eventId,
+    String? eventTitle,
+    DateTime? eventDate,
+    String? title,
+    String? status,
+    String? createdBy,
+    String? coverImageUrl,
+    List<SetlistCategory>? categories,
+    List<SetlistViewer>? viewers,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    // legacy parameters
     List<Song>? fastSongs,
     List<Song>? slowSongs,
   }) {
+    List<SetlistCategory> updatedCategories = categories ?? this.categories;
+    if (fastSongs != null || slowSongs != null) {
+      updatedCategories = updatedCategories.map((cat) {
+        if (fastSongs != null && cat.name.toLowerCase().contains('fast')) {
+          return cat.copyWith(songs: fastSongs);
+        }
+        if (slowSongs != null && cat.name.toLowerCase().contains('slow')) {
+          return cat.copyWith(songs: slowSongs);
+        }
+        return cat;
+      }).toList();
+    }
+
     return Setlist(
+      id: id ?? this.id,
       eventId: eventId ?? this.eventId,
-      fastSongs: fastSongs ?? this.fastSongs,
-      slowSongs: slowSongs ?? this.slowSongs,
+      eventTitle: eventTitle ?? this.eventTitle,
+      eventDate: eventDate ?? this.eventDate,
+      title: title ?? this.title,
+      status: status ?? this.status,
+      createdBy: createdBy ?? this.createdBy,
+      coverImageUrl: coverImageUrl ?? this.coverImageUrl,
+      categories: updatedCategories,
+      viewers: viewers ?? this.viewers,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'event_id': eventId.isNotEmpty ? eventId : null,
+      'event_title': eventTitle,
+      'event_date': eventDate?.toIso8601String(),
+      'title': title,
+      'status': status,
+      'created_by': createdBy,
+      'cover_image_url': coverImageUrl,
+      'categories': categories.map((c) => c.toJson()).toList(),
+      'viewers': viewers.map((v) => v.toJson()).toList(),
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+    };
+  }
+
+  factory Setlist.fromJson(Map<String, dynamic> json) {
+    final rawCategories = json['categories'] as List<dynamic>? ?? [];
+    final rawViewers = json['viewers'] as List<dynamic>? ?? [];
+
+    return Setlist(
+      id: json['id'] as String? ?? '',
+      eventId: json['event_id'] as String? ?? json['eventId'] as String? ?? '',
+      eventTitle: json['event_title'] as String? ?? json['eventTitle'] as String? ?? '',
+      eventDate: json['event_date'] != null
+          ? DateTime.tryParse(json['event_date'].toString())
+          : (json['eventDate'] != null ? DateTime.tryParse(json['eventDate'].toString()) : null),
+      title: json['title'] as String? ?? 'Worship Setlist',
+      status: json['status'] as String? ?? 'Ready',
+      createdBy: json['created_by'] as String? ?? json['createdBy'] as String? ?? '',
+      coverImageUrl: json['cover_image_url'] as String? ?? json['coverImageUrl'] as String?,
+      categories: rawCategories
+          .map((c) => SetlistCategory.fromJson(c as Map<String, dynamic>))
+          .toList(),
+      viewers: rawViewers
+          .map((v) => SetlistViewer.fromJson(v as Map<String, dynamic>))
+          .toList(),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
     );
   }
 
@@ -30,11 +328,17 @@ class Setlist {
       identical(this, other) ||
       other is Setlist &&
           runtimeType == other.runtimeType &&
+          id == other.id &&
           eventId == other.eventId &&
-          listEquals(fastSongs, other.fastSongs) &&
-          listEquals(slowSongs, other.slowSongs);
+          title == other.title &&
+          listEquals(categories, other.categories) &&
+          listEquals(viewers, other.viewers);
 
   @override
   int get hashCode =>
-      eventId.hashCode ^ fastSongs.hashCode ^ slowSongs.hashCode;
+      id.hashCode ^
+      eventId.hashCode ^
+      title.hashCode ^
+      categories.hashCode ^
+      viewers.hashCode;
 }

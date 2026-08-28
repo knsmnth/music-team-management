@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/song_model.dart';
@@ -24,7 +25,8 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
 
       final list = response as List<dynamic>;
       return list.map((json) => SongModel.fromJson(json as Map<String, dynamic>)).toList();
-    } catch (_) {
+    } catch (e, stack) {
+      debugPrint('[SupabaseSongDataSource] Error fetching songs: $e\n$stack');
       return [];
     }
   }
@@ -35,14 +37,24 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
       final supabase = client ?? Supabase.instance.client;
       final data = song.toSupabaseJson();
 
-      final response = await supabase
-          .from('songs')
-          .upsert(data)
-          .select()
-          .single();
+      final dynamic response;
+      if (data.containsKey('id')) {
+        response = await supabase
+            .from('songs')
+            .upsert(data)
+            .select()
+            .single();
+      } else {
+        response = await supabase
+            .from('songs')
+            .insert(data)
+            .select()
+            .single();
+      }
 
-      return SongModel.fromJson(response);
-    } catch (_) {
+      return SongModel.fromJson(response as Map<String, dynamic>);
+    } catch (e, stack) {
+      debugPrint('[SupabaseSongDataSource] Error saving song "${song.title}": $e\n$stack');
       // Return the song as is if network or permissions fail
       return song;
     }
@@ -50,10 +62,21 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
 
   @override
   Future<void> deleteSong(String id) async {
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(id);
+
+    if (!isUuid) {
+      // Local or non-UUID ID, skip remote deletion
+      return;
+    }
+
     try {
       final supabase = client ?? Supabase.instance.client;
       await supabase.from('songs').delete().eq('id', id);
-    } catch (_) {}
+    } catch (e, stack) {
+      debugPrint('[SupabaseSongDataSource] Error deleting song $id: $e\n$stack');
+    }
   }
 }
 

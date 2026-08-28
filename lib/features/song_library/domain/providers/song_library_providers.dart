@@ -15,9 +15,17 @@ final isOnlineSearchProvider = StateProvider<bool>((ref) => false);
 /// StateProvider for trigger/refreshing library state
 final libraryRefreshTriggerProvider = StateProvider<int>((ref) => 0);
 
+/// Provider pulling all songs in library
+final allSongsProvider = FutureProvider<List<Song>>((ref) async {
+  ref.watch(libraryRefreshTriggerProvider);
+  final repository = ref.watch(songRepositoryProvider);
+  final songs = await repository.getAllSongs();
+  if (songs.isNotEmpty) return songs;
+  return DummySongData.songList;
+});
+
 /// FutureProvider pulling dynamic filtered songs from Isar + Supabase via SongRepository
 final filteredSongsProvider = FutureProvider<List<Song>>((ref) async {
-  // Watch refresh trigger so adding/removing songs triggers immediate reload
   ref.watch(libraryRefreshTriggerProvider);
 
   final repository = ref.watch(songRepositoryProvider);
@@ -52,11 +60,9 @@ final songByIdProvider = FutureProvider.family<Song?, String>((ref, songId) asyn
   final foundLocal = allLocal.where((s) => s.id == songId).firstOrNull;
   if (foundLocal != null) return foundLocal;
 
-  // Search online catalog if needed
   final onlineResults = await repository.searchOnlineCatalog('');
   final foundOnline = onlineResults.where((s) => s.id == songId).firstOrNull;
   if (foundOnline != null) return foundOnline;
 
-  // Fallback to dummy data
   return DummySongData.songList.where((s) => s.id == songId).firstOrNull;
 });

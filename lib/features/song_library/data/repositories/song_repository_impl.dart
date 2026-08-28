@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/song.dart';
 import '../datasources/local_song_data_source.dart';
 import '../datasources/music_metadata_remote_data_source.dart';
 import '../datasources/supabase_song_data_source.dart';
+import '../dummy_song_data.dart';
 import '../models/song_collection.dart';
 import '../models/song_model.dart';
 
@@ -46,8 +48,8 @@ class SongRepositoryImpl implements SongRepository {
           localSongs.add(remote.copyWith(isLocal: true));
         }
       }
-    } catch (_) {
-      // Offline fallback: rely on local Isar
+    } catch (e) {
+      debugPrint('[SongRepository] Offline fallback for getAllSongs: $e');
     }
 
     return localSongs;
@@ -74,7 +76,9 @@ class SongRepositoryImpl implements SongRepository {
             .where((s) => !localTitles.contains(s.title.toLowerCase().trim()))
             .map((s) => s.copyWith(isLocal: false))
             .toList();
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[SongRepository] Online search error: $e');
+      }
     }
 
     return [...localSongs, ...onlineResults];
@@ -101,9 +105,11 @@ class SongRepositoryImpl implements SongRepository {
     try {
       final savedRemote = await supabaseDataSource.saveSong(SongModel.fromEntity(localSong));
       persistedSong = savedRemote.copyWith(isLocal: true);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[SongRepository] Remote saveSong error: $e');
+    }
 
-    // 2. Persist to local Isar database
+    // 2. Persist to local Isar database (with the generated Supabase remoteId if created)
     final collection = SongCollection.fromDomain(persistedSong);
     await localDataSource.addSong(collection);
 
@@ -114,7 +120,9 @@ class SongRepositoryImpl implements SongRepository {
   Future<void> removeSongFromLibrary(String songId) async {
     try {
       await supabaseDataSource.deleteSong(songId);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[SongRepository] Remote deleteSong error: $e');
+    }
     await localDataSource.deleteSong(songId);
   }
 
@@ -122,7 +130,9 @@ class SongRepositoryImpl implements SongRepository {
   Future<void> removeSongFromLibraryBySong(Song song) async {
     try {
       await supabaseDataSource.deleteSong(song.id);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[SongRepository] Remote deleteSongBySong error: $e');
+    }
     await localDataSource.deleteSong(song.id);
     await localDataSource.deleteSongByTitleAndArtist(song.title, song.artist);
   }
@@ -138,6 +148,16 @@ class SongRepositoryImpl implements SongRepository {
   @override
   Future<void> seedDummyData() async {
     await localDataSource.seedDummyData();
+    try {
+      final remoteSongs = await supabaseDataSource.getSongs();
+      if (remoteSongs.isEmpty) {
+        for (final dummy in DummySongData.songList) {
+          await supabaseDataSource.saveSong(SongModel.fromEntity(dummy));
+        }
+      }
+    } catch (e) {
+      debugPrint('[SongRepository] Supabase dummy seed skipped: $e');
+    }
   }
 }
 
