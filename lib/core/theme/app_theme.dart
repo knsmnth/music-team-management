@@ -20,6 +20,33 @@ class AppTheme {
   static final Color glassBackgroundColorLight = Colors.white.withValues(alpha: 0.9);
   static final Color glassBackgroundColorDark = const Color(0xFF0F172A).withValues(alpha: 0.8);
 
+  /// Low opacity placeholder / hint text style for text boxes
+  static TextStyle placeholderHintStyle(
+    BuildContext context, {
+    double fontSize = 14,
+    String? fontFamily,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = isDark
+        ? const Color(0xFF94A3B8).withValues(alpha: 0.38)
+        : const Color(0xFF64748B).withValues(alpha: 0.45);
+
+    if (fontFamily != null) {
+      return TextStyle(
+        fontFamily: fontFamily,
+        fontSize: fontSize,
+        fontWeight: FontWeight.normal,
+        color: baseColor,
+      );
+    }
+
+    return GoogleFonts.plusJakartaSans(
+      fontSize: fontSize,
+      fontWeight: FontWeight.normal,
+      color: baseColor,
+    );
+  }
+
   /// Custom Card Shadow matching CSS: box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05)
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
@@ -73,6 +100,46 @@ class AppTheme {
         onPrimary: Colors.white,
         onSecondary: textDark,
         onSurface: textDark,
+      ),
+
+      // Global Input & Placeholder Decoration Theme
+      inputDecorationTheme: InputDecorationTheme(
+        hintStyle: GoogleFonts.plusJakartaSans(
+          color: const Color(0xFF64748B).withValues(alpha: 0.45),
+          fontWeight: FontWeight.normal,
+          fontSize: 14,
+        ),
+        labelStyle: GoogleFonts.plusJakartaSans(
+          color: textDark,
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
+        ),
+        floatingLabelStyle: GoogleFonts.plusJakartaSans(
+          color: primaryColor,
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
+        helperStyle: GoogleFonts.plusJakartaSans(
+          color: const Color(0xFF64748B).withValues(alpha: 0.6),
+          fontSize: 11,
+        ),
+        prefixIconColor: const Color(0xFF64748B).withValues(alpha: 0.7),
+        suffixIconColor: const Color(0xFF64748B).withValues(alpha: 0.7),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: primaryColor, width: 1.5),
+        ),
       ),
 
       // Typography
@@ -164,6 +231,46 @@ class AppTheme {
         onPrimary: Colors.white,
         onSecondary: textLight,
         onSurface: textLight,
+      ),
+
+      // Global Input & Placeholder Decoration Theme
+      inputDecorationTheme: InputDecorationTheme(
+        hintStyle: GoogleFonts.plusJakartaSans(
+          color: const Color(0xFF94A3B8).withValues(alpha: 0.38),
+          fontWeight: FontWeight.normal,
+          fontSize: 14,
+        ),
+        labelStyle: GoogleFonts.plusJakartaSans(
+          color: textLight,
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
+        ),
+        floatingLabelStyle: GoogleFonts.plusJakartaSans(
+          color: primaryColor,
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
+        helperStyle: GoogleFonts.plusJakartaSans(
+          color: const Color(0xFF94A3B8).withValues(alpha: 0.6),
+          fontSize: 11,
+        ),
+        prefixIconColor: const Color(0xFF94A3B8).withValues(alpha: 0.7),
+        suffixIconColor: const Color(0xFF94A3B8).withValues(alpha: 0.7),
+        filled: true,
+        fillColor: const Color(0xFF1E293B),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF334155)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF334155)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: primaryColor, width: 1.5),
+        ),
       ),
 
       // Typography

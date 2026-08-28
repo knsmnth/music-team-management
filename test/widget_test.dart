@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:worship_management/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:worship_management/features/auth/domain/repositories/auth_repository.dart';
 import 'package:worship_management/features/profile/domain/entities/user_profile.dart';
@@ -91,6 +92,9 @@ class MockSmokeAuthRepository implements AuthRepository {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
   setUpAll(() {
     HttpOverrides.global = MockHttpOverrides();
   });
