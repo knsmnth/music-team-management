@@ -1,0 +1,9 @@
+{
+  "version": "1.0.1",
+  "buildNumber": 2,
+  "apkFileName": "bansay-v1.0.1+2.apk",
+  "apkFileId": "",
+  "apkDownloadUrl": "",
+  "releaseNotes": "- Added Google Drive auto-update support\n- Startup performance and Supabase sync improvements\n- Song artwork, language tagging, and UI refinements",
+  "forceUpdate": false
+}

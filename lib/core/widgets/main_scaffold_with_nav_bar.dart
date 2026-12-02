@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class MainScaffoldWithNavBar extends StatelessWidget {
+import '../../features/app_update/domain/providers/app_update_provider.dart';
+import '../../features/app_update/presentation/widgets/update_available_dialog.dart';
+import '../../features/auth/domain/providers/auth_provider.dart';
+import '../../features/notifications/domain/providers/notification_providers.dart';
+import '../../features/notifications/domain/services/schedule_notification_service.dart';
+
+class MainScaffoldWithNavBar extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
 
   const MainScaffoldWithNavBar({
@@ -10,12 +17,47 @@ class MainScaffoldWithNavBar extends StatelessWidget {
   });
 
   @override
+  ConsumerState<MainScaffoldWithNavBar> createState() =>
+      _MainScaffoldWithNavBarState();
+}
+
+class _MainScaffoldWithNavBarState
+    extends ConsumerState<MainScaffoldWithNavBar> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(appUpdateProvider.notifier).initializeAndAutoCheck();
+        ref
+            .read(scheduleNotificationServiceProvider)
+            .checkAndDispatchThreeDayReminders(currentUser: ref.read(authProvider))
+            .then((dispatched) {
+          if (dispatched > 0 && mounted) {
+            ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+          }
+        }).catchError((_) {});
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final updateState = ref.watch(appUpdateProvider);
+
+    ref.listen<AppUpdateState>(appUpdateProvider, (previous, next) {
+      final triggered = next.shouldShowStartupPrompt &&
+          !(previous?.shouldShowStartupPrompt ?? false);
+      if (triggered && next.latestVersion != null && mounted) {
+        ref.read(appUpdateProvider.notifier).consumeStartupPrompt();
+        UpdateAvailableDialog.show(context);
+      }
+    });
 
     return Scaffold(
-      body: navigationShell,
+      body: widget.navigationShell,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(
@@ -26,7 +68,7 @@ class MainScaffoldWithNavBar extends StatelessWidget {
           ),
         ),
         child: NavigationBar(
-          selectedIndex: navigationShell.currentIndex,
+          selectedIndex: widget.navigationShell.currentIndex,
           onDestinationSelected: (index) => _onItemTapped(context, index),
           elevation: 0,
           backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
@@ -48,8 +90,14 @@ class MainScaffoldWithNavBar extends StatelessWidget {
               label: 'Calendar',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline, color: theme.colorScheme.secondary),
-              selectedIcon: Icon(Icons.person, color: theme.primaryColor),
+              icon: Badge(
+                isLabelVisible: updateState.hasAvailableUpdate,
+                child: Icon(Icons.person_outline, color: theme.colorScheme.secondary),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: updateState.hasAvailableUpdate,
+                child: Icon(Icons.person, color: theme.primaryColor),
+              ),
               label: 'Profile',
             ),
           ],
@@ -61,9 +109,9 @@ class MainScaffoldWithNavBar extends StatelessWidget {
   void _onItemTapped(BuildContext context, int index) {
     // Navigate to the selected branch.
     // If the user taps the active tab again, it resets the tab navigation stack (initialLocation: true).
-    navigationShell.goBranch(
+    widget.navigationShell.goBranch(
       index,
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == widget.navigationShell.currentIndex,
     );
   }
 }

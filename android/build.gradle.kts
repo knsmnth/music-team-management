@@ -14,12 +14,7 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
-}
-subprojects {
-    project.evaluationDependsOn(":app")
-}
 
-subprojects {
     plugins.withId("com.android.library") {
         val android = extensions.getByType(com.android.build.gradle.BaseExtension::class.java)
         android.compileSdkVersion(35)
@@ -30,6 +25,13 @@ subprojects {
                 "com.example.${project.name.replace('-', '_')}"
             }
             android.namespace = if (project.name == "isar_flutter_libs") "dev.isar.isar_flutter_libs" else defaultNamespace
+        }
+    }
+
+    afterEvaluate {
+        plugins.withId("com.android.library") {
+            val android = extensions.getByType(com.android.build.gradle.BaseExtension::class.java)
+            android.compileSdkVersion(35)
         }
     }
 
@@ -46,6 +48,9 @@ subprojects {
             force("androidx.core:core-ktx:1.15.0")
         }
     }
+}
+subprojects {
+    project.evaluationDependsOn(":app")
 }
 
 
