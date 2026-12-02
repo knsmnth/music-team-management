@@ -1,3 +1,4 @@
+import '../../../../core/utils/uuid_helper.dart';
 import '../../domain/entities/song.dart';
 
 class SongModel extends Song {
@@ -58,13 +59,13 @@ class SongModel extends Song {
       'content': content,
       'transpose_offset': transposeOffset,
       'ccli_number': ccliNumber,
+      'thumbnail_url': thumbnailUrl,
       'updated_at': DateTime.now().toIso8601String(),
     };
-    final isUuid = RegExp(
-      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-    ).hasMatch(id);
-    if (isUuid) {
+    if (UuidHelper.isValidUuid(id)) {
       map['id'] = id;
+    } else if (id.startsWith('custom_')) {
+      map['id'] = UuidHelper.deterministicUuid(id);
     }
     return map;
   }

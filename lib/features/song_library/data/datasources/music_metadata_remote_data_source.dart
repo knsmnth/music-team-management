@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../domain/services/chord_transposer.dart';
+import '../../domain/services/song_artwork_helper.dart';
 import '../models/song_model.dart';
 
 abstract class MusicMetadataRemoteDataSource {
@@ -1018,7 +1019,10 @@ The [C]Darling of [G/B]Heaven crucified, [Am7]worthy [D]is the [G]Lamb''',
                 genre: 'Worship',
                 content: chordProContent,
                 transposeOffset: 0,
-                thumbnailUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=400',
+                thumbnailUrl: SongArtworkHelper.pickCuratedUrl(
+                  title: trackName,
+                  genre: 'Worship',
+                ),
               ));
             }
           }

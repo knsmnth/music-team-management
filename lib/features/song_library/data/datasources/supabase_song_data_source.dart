@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../models/song_model.dart';
 
 abstract class SupabaseSongDataSource {
@@ -21,7 +22,8 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
       final response = await supabase
           .from('songs')
           .select()
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .timeout(SupabaseConfig.requestTimeout);
 
       final list = response as List<dynamic>;
       return list.map((json) => SongModel.fromJson(json as Map<String, dynamic>)).toList();
@@ -43,13 +45,15 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
             .from('songs')
             .upsert(data)
             .select()
-            .single();
+            .single()
+            .timeout(SupabaseConfig.requestTimeout);
       } else {
         response = await supabase
             .from('songs')
             .insert(data)
             .select()
-            .single();
+            .single()
+            .timeout(SupabaseConfig.requestTimeout);
       }
 
       return SongModel.fromJson(response as Map<String, dynamic>);

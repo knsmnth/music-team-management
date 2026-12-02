@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/dummy_song_data.dart';
 import '../../data/repositories/song_repository_impl.dart';
 import '../entities/song.dart';
+import '../services/song_language_helper.dart';
 
 /// StateProvider to hold current search query string
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
 /// StateProvider to hold current category filter string ('All', 'Worship', 'Praise', etc.)
 final selectedFilterProvider = StateProvider<String>((ref) => 'All');
+
+/// StateProvider to hold current language filter ('All', 'Tagalog', 'Bisaya', 'English')
+final selectedLanguageProvider = StateProvider<String>((ref) => 'All');
 
 /// StateProvider to toggle online API search mode
 final isOnlineSearchProvider = StateProvider<bool>((ref) => false);
@@ -25,26 +29,40 @@ final allSongsProvider = FutureProvider<List<Song>>((ref) async {
   return DummySongData.songList;
 });
 
-/// FutureProvider pulling dynamic filtered songs from Isar + Supabase via SongRepository
+/// FutureProvider pulling dynamic filtered songs from synced Isar + Supabase via allSongsProvider
 final filteredSongsProvider = FutureProvider<List<Song>>((ref) async {
-  ref.watch(libraryRefreshTriggerProvider);
-
   final repository = ref.watch(songRepositoryProvider);
   final query = ref.watch(searchQueryProvider);
   final category = ref.watch(selectedFilterProvider);
+  final language = ref.watch(selectedLanguageProvider);
   final isOnline = ref.watch(isOnlineSearchProvider);
 
   if (isOnline) {
     return await repository.searchOnlineCatalog(query);
   }
 
-  final results = await repository.searchSongs(
-    query,
-    category,
-    includeOnline: false,
-  );
-  final sorted = [...results]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-  return sorted;
+  final allSongs = await ref.watch(allSongsProvider.future);
+  final cleanQuery = query.trim().toLowerCase();
+
+  final results = allSongs.where((song) {
+    final matchesQuery = cleanQuery.isEmpty ||
+        song.title.toLowerCase().contains(cleanQuery) ||
+        song.artist.toLowerCase().contains(cleanQuery) ||
+        (song.genre != null && song.genre!.toLowerCase().contains(cleanQuery));
+
+    final matchesCategory = category == 'All' ||
+        (song.genre != null &&
+            song.genre!.toLowerCase() == category.toLowerCase());
+
+    final resolvedLang = SongLanguageHelper.resolveLanguage(song);
+    final matchesLanguage = language == 'All' ||
+        resolvedLang.toLowerCase() == language.toLowerCase();
+
+    return matchesQuery && matchesCategory && matchesLanguage;
+  }).toList();
+
+  results.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  return results;
 });
 
 /// Checks whether a given song (by title & artist) is saved in local library

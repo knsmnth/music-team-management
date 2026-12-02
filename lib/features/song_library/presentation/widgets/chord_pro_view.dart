@@ -59,11 +59,12 @@ class ChordProView extends StatelessWidget {
   }
 
   Widget _buildLine(BuildContext context, ChordProLine line, bool isDark) {
-    // Hide title/artist/key directives that are already in header
+    // Hide metadata directives that are already displayed in header/badges
     if (line.isDirective &&
         (line.directiveName == 'title' ||
             line.directiveName == 'artist' ||
-            line.directiveName == 'key')) {
+            line.directiveName == 'key' ||
+            line.directiveName == 'language')) {
       return const SizedBox.shrink();
     }
 

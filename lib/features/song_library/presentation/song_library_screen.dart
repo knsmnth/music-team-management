@@ -9,7 +9,9 @@ import '../data/dummy_song_data.dart';
 import '../data/repositories/song_repository_impl.dart';
 import '../domain/entities/song.dart';
 import '../domain/providers/song_library_providers.dart';
+import '../domain/services/song_language_helper.dart';
 import 'widgets/alphabet_scroll_indexer.dart';
+import 'widgets/song_cover_image.dart';
 
 class SongLibraryScreen extends ConsumerStatefulWidget {
   const SongLibraryScreen({super.key});
@@ -185,6 +187,7 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
   Widget build(BuildContext context) {
     final searchQuery = ref.watch(searchQueryProvider);
     final selectedCategory = ref.watch(selectedFilterProvider);
+    final selectedLanguage = ref.watch(selectedLanguageProvider);
     final isOnlineSearch = ref.watch(isOnlineSearchProvider);
 
     return Scaffold(
@@ -218,14 +221,25 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                   },
                 ),
 
-                // 4. Filter Chips (Displayed in Local Mode)
-                if (!isOnlineSearch)
-                  _FilterChips(
-                    selectedCategory: selectedCategory,
-                    onCategorySelected: (category) {
+                // 4. Language & Genre Filter Chips (Displayed in Local Mode)
+                if (!isOnlineSearch) ...[
+                  _HorizontalFilterBar(
+                    options: SongLanguageHelper.filterOptions,
+                    selectedOption: selectedLanguage,
+                    onSelected: (lang) {
+                      ref.read(selectedLanguageProvider.notifier).state = lang;
+                    },
+                    usePrimaryAccent: true,
+                    height: 38,
+                  ),
+                  _HorizontalFilterBar(
+                    options: DummySongData.filterCategories,
+                    selectedOption: selectedCategory,
+                    onSelected: (category) {
                       ref.read(selectedFilterProvider.notifier).state = category;
                     },
                   ),
+                ],
 
                 // 5. Song List View (Infinite Scrolling & Alphabet Indexing in Online Mode)
                 Expanded(
@@ -406,6 +420,7 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
             RefreshIndicator(
               onRefresh: () async {
                 ref.read(libraryRefreshTriggerProvider.notifier).state++;
+                await ref.read(allSongsProvider.future);
               },
               child: ListView.separated(
                 controller: _localScrollController,
@@ -741,53 +756,64 @@ class _LibraryModeSegmentedControl extends StatelessWidget {
   }
 }
 
-/// 4. Filter Chips Horizontal Scroll Widget
-class _FilterChips extends StatelessWidget {
-  final String selectedCategory;
-  final ValueChanged<String> onCategorySelected;
+/// 4. Reusable Horizontal Filter Pill Bar (Language & Genre)
+class _HorizontalFilterBar extends StatelessWidget {
+  final List<String> options;
+  final String selectedOption;
+  final ValueChanged<String> onSelected;
+  final bool usePrimaryAccent;
+  final double height;
 
-  const _FilterChips({
-    required this.selectedCategory,
-    required this.onCategorySelected,
+  const _HorizontalFilterBar({
+    required this.options,
+    required this.selectedOption,
+    required this.onSelected,
+    this.usePrimaryAccent = false,
+    this.height = 42,
   });
 
   @override
   Widget build(BuildContext context) {
-    const categories = DummySongData.filterCategories;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SizedBox(
-      height: 44,
+      height: height,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        itemCount: categories.length,
+        itemCount: options.length,
         separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final category = categories[index];
-          final isSelected = category == selectedCategory;
+          final option = options[index];
+          final isSelected = option == selectedOption;
+          final activeBg = usePrimaryAccent
+              ? AppTheme.primaryColor
+              : (isDark ? Colors.white : const Color(0xFF0F172A));
+          final activeFg = usePrimaryAccent
+              ? Colors.white
+              : (isDark ? const Color(0xFF0F172A) : Colors.white);
 
           return InkWell(
-            onTap: () => onCategorySelected(category),
+            onTap: () => onSelected(option),
             borderRadius: BorderRadius.circular(20),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                    ? activeBg
                     : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Center(
                 child: Text(
-                  category,
+                  option,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected
-                        ? (isDark ? const Color(0xFF0F172A) : Colors.white)
+                        ? activeFg
                         : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
                   ),
                 ),
@@ -831,36 +857,12 @@ class _SongListItem extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           child: Row(
             children: [
-              // Leading Thumbnail or Genre Icon
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  color: const Color(0xFF1E293B),
-                  image: song.thumbnailUrl != null
-                      ? DecorationImage(
-                          image: NetworkImage(song.thumbnailUrl!),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        color: Colors.black.withValues(alpha: 0.25),
-                      ),
-                      const Icon(
-                        Icons.music_note_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ],
-                  ),
-                ),
+              // Leading Song Cover Photo
+              SongCoverImage(
+                thumbnailUrl: song.thumbnailUrl,
+                title: song.title,
+                genre: song.genre,
+                youtubeUrl: song.youtubeUrl,
               ),
               const SizedBox(width: 12),
               // Body: Song Title, Artist & Genre
@@ -892,6 +894,33 @@ class _SongListItem extends ConsumerWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
+                        Builder(
+                          builder: (context) {
+                            final language = SongLanguageHelper.resolveLanguage(song);
+                            final Color badgeColor = switch (language) {
+                              SongLanguageHelper.bisaya => const Color(0xFF0D9488),
+                              SongLanguageHelper.tagalog => const Color(0xFF7C3AED),
+                              _ => AppTheme.primaryColor,
+                            };
+                            return Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                language,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: badgeColor,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                         if (song.genre != null && song.genre!.isNotEmpty) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
