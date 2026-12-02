@@ -1,6 +1,8 @@
 class SupabaseConfig {
   SupabaseConfig._();
 
+  static const Duration requestTimeout = Duration(seconds: 5);
+
   static const String url = 'https://mbnmbcsehdsmcipiywip.supabase.co';
   static const String publishableKey = 'sb_publishable_2JRKBp63BIzzcdYC5wEV7w__GN696r1';
   static const String anonKey =
