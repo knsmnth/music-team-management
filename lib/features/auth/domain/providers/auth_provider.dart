@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/services/local_user_cache_service.dart';
-import '../../../profile/data/datasources/supabase_profile_data_source.dart';
 import '../../../profile/domain/entities/team_role.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../repositories/auth_repository.dart';
+
+/// Optional preloaded cached user injected at startup to avoid an initial route flash.
+final initialCachedUserProvider = Provider<UserProfile?>((ref) => null);
 
 /// Loading state for authentication operations
 final authLoadingProvider = StateProvider<bool>((ref) => false);
@@ -15,24 +18,43 @@ final authErrorProvider = StateProvider<String?>((ref) => null);
 
 class AuthNotifier extends Notifier<UserProfile?> {
   late final AuthRepository _repository;
+  int _authEpoch = 0;
+  bool _isDisposed = false;
 
   @override
   UserProfile? build() {
+    _isDisposed = false;
+    ref.onDispose(() {
+      _isDisposed = true;
+    });
     _repository = ref.watch(authRepositoryProvider);
-    _checkInitialAuth();
-    return null;
+    final preloadedUser = ref.watch(initialCachedUserProvider);
+    _checkInitialAuth(
+      expectedEpoch: _authEpoch,
+      hasPreloadedUser: preloadedUser != null,
+    );
+    return preloadedUser;
   }
 
-  Future<void> _checkInitialAuth() async {
-    // 1. Immediately restore locally cached profile on app restart/reload
-    final cached = await LocalUserCacheService.getCachedUserProfile();
-    if (cached != null) {
-      state = cached;
+  Future<void> _checkInitialAuth({
+    required int expectedEpoch,
+    bool hasPreloadedUser = false,
+  }) async {
+    // 1. Restore locally cached profile if it wasn't preloaded in main()
+    if (!hasPreloadedUser) {
+      final cached = await LocalUserCacheService.getCachedUserProfile();
+      if (_isDisposed || _authEpoch != expectedEpoch) return;
+      if (cached != null) {
+        state = cached;
+      }
     }
 
-    // 2. Fetch fresh remote profile from Supabase
+    // 2. Fetch fresh remote profile from Supabase with a bounded timeout
     try {
-      final user = await _repository.getCurrentUser();
+      final user = await _repository
+          .getCurrentUser()
+          .timeout(SupabaseConfig.requestTimeout);
+      if (_isDisposed || _authEpoch != expectedEpoch) return;
       if (user != null) {
         state = user;
         await LocalUserCacheService.cacheUserProfile(user);
@@ -45,6 +67,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
     required String email,
     required String password,
   }) async {
+    _authEpoch++;
     ref.read(authLoadingProvider.notifier).state = true;
     ref.read(authErrorProvider.notifier).state = null;
 
@@ -69,27 +92,30 @@ class AuthNotifier extends Notifier<UserProfile?> {
     }
   }
 
-  /// Register new user profile
+  /// Register new user profile with Supabase Auth & public.profiles
   Future<bool> register({
     required String name,
     required String email,
     required String password,
   }) async {
+    _authEpoch++;
     ref.read(authLoadingProvider.notifier).state = true;
     ref.read(authErrorProvider.notifier).state = null;
 
     try {
-      final newProfile = UserProfile(
-        id: '00000000-0000-4000-a000-${DateTime.now().millisecondsSinceEpoch.toRadixString(16).padLeft(12, '0')}',
+      final user = await _repository.register(
         name: name,
         email: email,
-        roles: const {},
+        password: password,
       );
-      await ref.read(supabaseProfileDataSourceProvider).upsertProfile(newProfile);
-      state = newProfile;
-      await LocalUserCacheService.cacheUserProfile(newProfile);
+      state = user;
+      await LocalUserCacheService.cacheUserProfile(user);
       ref.read(authLoadingProvider.notifier).state = false;
       return true;
+    } on Failure catch (e) {
+      ref.read(authErrorProvider.notifier).state = e.message;
+      ref.read(authLoadingProvider.notifier).state = false;
+      return false;
     } catch (e) {
       ref.read(authErrorProvider.notifier).state = 'Failed to register account: $e';
       ref.read(authLoadingProvider.notifier).state = false;
@@ -99,6 +125,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
 
   /// Preset Helper for Admin Account (Full access, no restrictions)
   Future<bool> loginAsAdmin() async {
+    _authEpoch++;
     final adminUser = UserProfile(
       id: '00000000-0000-4000-a000-000000000000',
       name: 'System Admin',
@@ -129,12 +156,14 @@ class AuthNotifier extends Notifier<UserProfile?> {
 
   /// Update active logged-in user profile & persist to disk
   void updateActiveProfile(UserProfile updated) {
+    _authEpoch++;
     state = updated;
     LocalUserCacheService.cacheUserProfile(updated);
   }
 
   /// Log out from Supabase session & clear cache
   Future<void> logout() async {
+    _authEpoch++;
     ref.read(authLoadingProvider.notifier).state = true;
     try {
       await _repository.logout();

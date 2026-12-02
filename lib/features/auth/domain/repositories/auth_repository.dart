@@ -7,6 +7,13 @@ abstract class AuthRepository {
     required String password,
   });
 
+  /// Registers a new user with Supabase Auth and creates their profile.
+  Future<UserProfile> register({
+    required String name,
+    required String email,
+    required String password,
+  });
+
   /// Logs out the currently authenticated user session.
   Future<void> logout();
 

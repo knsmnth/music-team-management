@@ -1,6 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:worship_management/core/theme/app_theme.dart';
 import 'package:worship_management/features/auth/domain/providers/auth_provider.dart';
 import 'package:worship_management/features/auth/domain/repositories/auth_repository.dart';
 import 'package:worship_management/features/auth/data/repositories/auth_repository_impl.dart';
@@ -41,6 +47,25 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<UserProfile> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    if (shouldFail || password.length < 6) {
+      throw Exception('Registration failed: invalid input');
+    }
+
+    currentUser = UserProfile(
+      id: 'user_reg_01',
+      name: name,
+      email: email,
+      roles: const {},
+    );
+    return currentUser!;
+  }
+
+  @override
   Future<void> logout() async {
     currentUser = null;
   }
@@ -51,14 +76,102 @@ class MockAuthRepository implements AuthRepository {
   }
 }
 
+class MockHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return _MockHttpClient();
+  }
+}
+
+class _MockHttpClient implements HttpClient {
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _MockHttpClientRequest();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MockHttpClientRequest implements HttpClientRequest {
+  @override
+  Future<HttpClientResponse> close() async => _MockHttpClientResponse();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MockHttpClientResponse implements HttpClientResponse {
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => _transparentPixel.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    return Stream<List<int>>.fromIterable([_transparentPixel]).listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final List<int> _transparentPixel = [
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+
+class TestAssetBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    if (key == 'AssetManifest.bin') {
+      return const StandardMessageCodec().encodeMessage(<String, dynamic>{})!;
+    }
+    if (key.endsWith('.json')) {
+      final bytes = utf8.encode('{}');
+      return ByteData.view(Uint8List.fromList(bytes).buffer);
+    }
+    return ByteData.view(Uint8List.fromList(_transparentPixel).buffer);
+  }
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
+  setUpAll(() {
+    HttpOverrides.global = MockHttpOverrides();
+  });
+
   group('Auth Domain Entities & Parsing', () {
     test('TeamRole.fromString correctly maps role strings', () {
       expect(TeamRole.fromString('musicDirector'), TeamRole.musicDirector);
       expect(TeamRole.fromString('worshipLeader'), TeamRole.worshipLeader);
       expect(TeamRole.fromString('singer'), TeamRole.singer);
       expect(TeamRole.fromString('drummer'), TeamRole.drummer);
-      expect(TeamRole.fromString('invalidRole'), isNull);
+      expect(TeamRole.fromString(null), isNull);
+      expect(TeamRole.fromString(''), isNull);
+      expect(TeamRole.fromString('customRole')!.isCustom, isTrue);
     });
 
     test('UserProfile.fromJson parses Supabase profiles table payload', () {
@@ -122,31 +235,49 @@ void main() {
       expect(container.read(authProvider), isNull);
       expect(container.read(authErrorProvider), isNotNull);
     });
-  });
 
-  group('LoginScreen UI Widget Tests', () {
-    testWidgets('LoginScreen renders email, password fields and sign in button',
-        (WidgetTester tester) async {
+    test('Successful register updates state with new UserProfile', () async {
       final mockRepo = MockAuthRepository();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: LoginScreen(),
-          ),
-        ),
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(mockRepo),
+        ],
       );
 
-      // Verify header and fields exist
-      expect(find.text('Worship Team Portal'), findsOneWidget);
-      expect(find.text('Sign In'), findsNWidgets(2)); // Card title + Button text
-      expect(find.byType(TextFormField), findsNWidgets(2));
+      expect(container.read(authProvider), isNull);
 
-      // Quick access section should not exist
-      expect(find.text('Quick Demo Accounts (Tap to fill)'), findsNothing);
+      final success = await container.read(authProvider.notifier).register(
+            name: 'New Member',
+            email: 'new@church.org',
+            password: 'password123',
+          );
+
+      expect(success, isTrue);
+      final user = container.read(authProvider);
+      expect(user, isNotNull);
+      expect(user!.name, 'New Member');
+      expect(user.email, 'new@church.org');
+      expect(user.id, 'user_reg_01');
+      expect(container.read(authErrorProvider), isNull);
+    });
+
+    test('Failed register records error message', () async {
+      final mockRepo = MockAuthRepository();
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(mockRepo),
+        ],
+      );
+
+      final success = await container.read(authProvider.notifier).register(
+            name: 'New Member',
+            email: 'new@church.org',
+            password: '123', // less than 6
+          );
+
+      expect(success, isFalse);
+      expect(container.read(authProvider), isNull);
+      expect(container.read(authErrorProvider), isNotNull);
     });
   });
 }

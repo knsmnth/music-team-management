@@ -4,25 +4,31 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/supabase_config.dart';
 import 'core/database/isar_service.dart';
 import 'core/router/app_router.dart';
+import 'core/services/local_user_cache_service.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/domain/providers/auth_provider.dart';
 import 'features/song_library/data/repositories/song_repository_impl.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Supabase backend
-  await Supabase.initialize(
+  // Run independent local initializers concurrently so startup never waits sequentially
+  final supabaseFuture = Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
   );
+  final isarFuture = IsarService.init();
+  final cachedUserFuture = LocalUserCacheService.getCachedUserProfile();
 
-  // Initialize Isar database instance
-  final isar = await IsarService.init();
+  await supabaseFuture;
+  final isar = await isarFuture;
+  final cachedUser = await cachedUserFuture;
 
-  // Seed initial dummy data if database is empty
+  // Seed initial dummy data locally in Isar if database is empty (no network calls)
   final container = ProviderContainer(
     overrides: [
       isarProvider.overrideWithValue(isar),
+      initialCachedUserProvider.overrideWithValue(cachedUser),
     ],
   );
   await container.read(songRepositoryProvider).seedDummyData();

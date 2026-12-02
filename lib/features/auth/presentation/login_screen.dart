@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_theme.dart';
@@ -285,15 +286,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 18),
 
                               // Sign Up Link
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
                                     "Don't have an account? ",
                                     style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.textSlate),
                                   ),
                                   GestureDetector(
-                                    onTap: () => Navigator.of(context).pushNamed('/register'),
+                                    onTap: () => context.push('/register'),
                                     child: Text(
                                       'Sign Up',
                                       style: GoogleFonts.plusJakartaSans(
@@ -327,6 +329,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           AppAssets.logoTextNoBox,
           height: 100,
           fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
         ),
         const SizedBox(height: 14),
         Text(

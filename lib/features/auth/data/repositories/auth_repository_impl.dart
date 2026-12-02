@@ -21,6 +21,25 @@ class AuthRepositoryImpl implements AuthRepository {
       : _remoteDataSource = remoteDataSource;
 
   @override
+  Future<UserProfile> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      return await _remoteDataSource.register(
+        name: name,
+        email: email,
+        password: password,
+      );
+    } on ServerException catch (e) {
+      throw ServerFailure(e.message);
+    } catch (e) {
+      throw ServerFailure(e.toString());
+    }
+  }
+
+  @override
   Future<UserProfile> login({
     required String email,
     required String password,

@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -85,10 +88,43 @@ class MockSmokeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<UserProfile> register({required String name, required String email, required String password}) async {
+    return UserProfile(
+      id: 'test',
+      name: name,
+      email: email,
+      roles: const {},
+    );
+  }
+
+  @override
   Future<void> logout() async {}
 
   @override
   Future<UserProfile?> getCurrentUser() async => null;
+}
+
+class TestAssetBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    if (key.endsWith('.bin') || key == 'AssetManifest.bin') {
+      return const StandardMessageCodec().encodeMessage(<String, dynamic>{})!;
+    }
+    if (key.endsWith('.json')) {
+      final bytes = utf8.encode('{}');
+      return ByteData.view(Uint8List.fromList(bytes).buffer);
+    }
+    return ByteData.view(Uint8List.fromList(_transparentPixel).buffer);
+  }
+
+  @override
+  Future<T> loadStructuredBinaryData<T>(String key, FutureOr<T> Function(ByteData data) parser) async {
+    if (key == 'AssetManifest.bin' || key.endsWith('.bin')) {
+      final data = const StandardMessageCodec().encodeMessage(<String, dynamic>{})!;
+      return parser(data);
+    }
+    return super.loadStructuredBinaryData(key, parser);
+  }
 }
 
 void main() {
@@ -100,7 +136,19 @@ void main() {
   });
 
   testWidgets('App loads successfully smoke test', (WidgetTester tester) async {
-    // Build our app wrapped in ProviderScope with mock overrides and trigger a frame.
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler('flutter/assets', (ByteData? message) async {
+      if (message == null) return null;
+      final key = utf8.decode(message.buffer.asUint8List(message.offsetInBytes, message.lengthInBytes));
+      if (key == 'AssetManifest.bin' || key.endsWith('.bin')) {
+        return const StandardMessageCodec().encodeMessage(<String, dynamic>{});
+      }
+      if (key.endsWith('.json')) {
+        final bytes = utf8.encode('{}');
+        return ByteData.view(Uint8List.fromList(bytes).buffer);
+      }
+      return ByteData.view(Uint8List.fromList(_transparentPixel).buffer);
+    });
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -110,7 +158,6 @@ void main() {
       ),
     );
 
-    // Verify that root widget is rendered.
     expect(find.byType(WorshipManagementApp), findsOneWidget);
   });
 }
