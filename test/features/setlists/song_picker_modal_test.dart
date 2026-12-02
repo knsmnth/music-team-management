@@ -2,9 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:worship_management/features/service_calendar/data/repositories/event_repository_impl.dart';
+import 'package:worship_management/features/service_calendar/domain/entities/event.dart';
 import 'package:worship_management/features/song_library/domain/entities/song.dart';
 import 'package:worship_management/features/song_library/domain/providers/song_library_providers.dart';
 import 'package:worship_management/features/setlists/presentation/setlist_builder_screen.dart';
+
+import 'package:worship_management/features/song_library/data/repositories/song_repository_impl.dart';
+
+class FakeSongRepository implements SongRepository {
+  @override
+  Future<List<Song>> getAllSongs() async => [];
+
+  @override
+  Future<List<Song>> searchSongs(String query, String category, {bool includeOnline = false}) async => [];
+
+  @override
+  Future<List<Song>> searchOnlineCatalog(String query, {int page = 1, int limit = 20, String? startsWith}) async => [];
+
+  @override
+  Future<Song> addSongToLibrary(Song song) async => song;
+
+  @override
+  Future<void> removeSongFromLibrary(String songId) async {}
+
+  @override
+  Future<void> removeSongFromLibraryBySong(Song song) async {}
+
+  @override
+  Future<void> seedDummyData() async {}
+
+  @override
+  Future<bool> isSongInLibrary(String title, String artist) async => false;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -12,6 +42,9 @@ void main() {
 
   group('Setlist Builder Song Picker Modal Tests', () {
     testWidgets('Song Picker modal displays Saved Songs and Search Online tabs', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       final mockSongs = [
         Song(
           id: 'saved_song_1',
@@ -27,7 +60,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            eventsStreamProvider.overrideWith((ref) => <Event>[]),
             filteredSongsProvider.overrideWith((ref) => Future.value(mockSongs)),
+            songRepositoryProvider.overrideWithValue(FakeSongRepository()),
+            onlineSongsPaginationProvider.overrideWith((ref) => OnlineSongsPaginationNotifier(FakeSongRepository())),
           ],
           child: const MaterialApp(
             home: SetlistBuilderScreen(eventId: 'test_event'),

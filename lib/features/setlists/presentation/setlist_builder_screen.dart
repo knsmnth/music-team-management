@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 import '../../auth/domain/providers/auth_provider.dart';
+import '../../notifications/domain/providers/notification_providers.dart';
+import '../../notifications/domain/services/schedule_notification_service.dart';
 import '../../service_calendar/data/repositories/event_repository_impl.dart';
 import '../../song_library/domain/entities/song.dart';
 import '../../song_library/domain/providers/song_library_providers.dart';
@@ -410,6 +412,12 @@ class _SetlistBuilderScreenState extends ConsumerState<SetlistBuilderScreen> {
       }
 
       final saved = await notifier.saveSetlist(createdBy: user?.name ?? 'Worship Leader');
+
+      // Notify assigned/role-matched team members when a setlist is added to an event
+      if (saved.eventId.isNotEmpty) {
+        await ref.read(scheduleNotificationServiceProvider).notifySetlistAdded(saved);
+        ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+      }
 
       // Trigger global setlist refresh across EventDetailPage, Dashboard, and Gallery
       ref.read(setlistsRefreshTriggerProvider.notifier).state++;
@@ -1087,14 +1095,13 @@ class _SongPickerModalState extends ConsumerState<_SongPickerModal> {
     final onlinePagination = ref.watch(onlineSongsPaginationProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
+    return Material(
+      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: Container(
+        height: MediaQuery.of(context).size.height * 0.85,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Modal Header
@@ -1235,6 +1242,7 @@ class _SongPickerModalState extends ConsumerState<_SongPickerModal> {
           ),
         ],
       ),
+    ),
     );
   }
 

@@ -7,6 +7,7 @@ void main() {
   group('Setlist Category Reordering & Video Card Visibility Tests', () {
     test('Setlist category reordering rearranges categories in state correctly', () {
       final container = ProviderContainer();
+      addTearDown(container.dispose);
 
       final notifier = container.read(setlistProvider('test_setlist').notifier);
 

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/user_avatar_view.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
+import '../../../notifications/domain/providers/notification_providers.dart';
 import '../../../profile/domain/entities/team_role.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/domain/providers/profile_provider.dart';
@@ -363,8 +364,9 @@ class EventDetailPage extends ConsumerWidget {
                       onPressed: () async {
                         final updatedEvent = event.copyWith(assignedMembers: rosterCopy);
                         final repo = ref.read(eventRepositoryProvider);
-                        await repo.createOrUpdateEvent(updatedEvent);
+                        await repo.createOrUpdateEvent(updatedEvent, isNewSchedule: false);
                         ref.read(eventsRefreshTriggerProvider.notifier).state++;
+                        ref.read(notificationsRefreshTriggerProvider.notifier).state++;
                         ref.invalidate(eventByIdProvider(event.id));
                         ref.invalidate(eventsStreamProvider);
                         if (context.mounted) {
@@ -709,75 +711,78 @@ class EventDetailPage extends ConsumerWidget {
                               ),
                               boxShadow: AppTheme.cardShadow,
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                  child: Row(
-                                    children: [
-                                      Text(category.icon, style: const TextStyle(fontSize: 18)),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          category.name,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                    child: Row(
+                                      children: [
+                                        Text(category.icon, style: const TextStyle(fontSize: 18)),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            category.name,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      Text(
-                                        '${category.songs.length} Songs',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppTheme.primaryColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Divider(height: 1),
-                                if (category.songs.isEmpty)
-                                  const Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: Text('No songs in this section', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-                                  )
-                                else
-                                  ...category.songs.asMap().entries.map((entry) {
-                                    final idx = entry.key;
-                                    final song = entry.value;
-                                    return ListTile(
-                                      dense: true,
-                                      leading: CircleAvatar(
-                                        radius: 12,
-                                        backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
-                                        child: Text(
-                                          '${idx + 1}',
+                                        Text(
+                                          '${category.songs.length} Songs',
                                           style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
                                             color: AppTheme.primaryColor,
                                           ),
                                         ),
-                                      ),
-                                      title: Text(
-                                        song.title,
-                                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 13),
-                                      ),
-                                      subtitle: Text(
-                                        '${song.artist} • Key of ${song.originalKey}',
-                                        style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate),
-                                      ),
-                                      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF94A3B8)),
-                                      onTap: () {
-                                        context.push('/songs/${song.id}', extra: song);
-                                      },
-                                    );
-                                  }),
-                              ],
+                                      ],
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
+                                  if (category.songs.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.all(12),
+                                      child: Text('No songs in this section', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                                    )
+                                  else
+                                    ...category.songs.asMap().entries.map((entry) {
+                                      final idx = entry.key;
+                                      final song = entry.value;
+                                      return ListTile(
+                                        dense: true,
+                                        leading: CircleAvatar(
+                                          radius: 12,
+                                          backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
+                                          child: Text(
+                                            '${idx + 1}',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppTheme.primaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          song.title,
+                                          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 13),
+                                        ),
+                                        subtitle: Text(
+                                          '${song.artist} • Key of ${song.originalKey}',
+                                          style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate),
+                                        ),
+                                        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF94A3B8)),
+                                        onTap: () {
+                                          context.push('/songs/${song.id}', extra: song);
+                                        },
+                                      );
+                                    }),
+                                ],
+                              ),
                             ),
                           );
                         }),
@@ -1014,11 +1019,11 @@ class EventDetailPage extends ConsumerWidget {
                                 ElevatedButton.icon(
                                   onPressed: () async {
                                     final repo = ref.read(eventRepositoryProvider);
-                                    await repo.setAssignmentAvailability(
+                                    await repo.setRoleAvailability(
                                       event.id,
-                                      currentUser.id,
+                                      role,
+                                      currentUser,
                                       true,
-                                      userName: currentUser.name,
                                     );
                                     ref.read(eventsRefreshTriggerProvider.notifier).state++;
                                     ref.invalidate(eventByIdProvider(event.id));
@@ -1045,11 +1050,11 @@ class EventDetailPage extends ConsumerWidget {
                                 ElevatedButton.icon(
                                   onPressed: () async {
                                     final repo = ref.read(eventRepositoryProvider);
-                                    await repo.setAssignmentAvailability(
+                                    await repo.setRoleAvailability(
                                       event.id,
-                                      currentUser.id,
+                                      role,
+                                      currentUser,
                                       false,
-                                      userName: currentUser.name,
                                     );
                                     ref.read(eventsRefreshTriggerProvider.notifier).state++;
                                     ref.invalidate(eventByIdProvider(event.id));
@@ -1112,100 +1117,103 @@ class EventDetailPage extends ConsumerWidget {
         ),
         boxShadow: AppTheme.cardShadow,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.smart_display_rounded, color: Color(0xFFFF0000), size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Reference Audio & YouTube Videos',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.smart_display_rounded, color: Color(0xFFFF0000), size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Reference Audio & YouTube Videos',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    ),
                   ),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF0000).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '${videos.length}',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFFFF0000),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF0000).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${videos.length}',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFFF0000),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1),
-          const SizedBox(height: 6),
-          ...videos.map((video) {
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty
-                    ? Image.network(
-                        video.thumbnailUrl!,
-                        width: 48,
-                        height: 36,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            const SizedBox(height: 6),
+            ...videos.map((video) {
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty
+                      ? Image.network(
+                          video.thumbnailUrl!,
+                          width: 48,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 48,
+                            height: 36,
+                            color: const Color(0xFFFF0000).withValues(alpha: 0.1),
+                            child: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF0000), size: 22),
+                          ),
+                        )
+                      : Container(
                           width: 48,
                           height: 36,
                           color: const Color(0xFFFF0000).withValues(alpha: 0.1),
                           child: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF0000), size: 22),
                         ),
-                      )
-                    : Container(
-                        width: 48,
-                        height: 36,
-                        color: const Color(0xFFFF0000).withValues(alpha: 0.1),
-                        child: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF0000), size: 22),
+                ),
+                title: Text(
+                  video.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                subtitle: Text(
+                  'Added by ${video.addedBy}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppTheme.textSlate,
+                  ),
+                ),
+                trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFFFF0000)),
+                onTap: () async {
+                  final ok = await YoutubeMetadataService.openVideo(video.url);
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Could not open video URL: ${video.url}'),
+                        backgroundColor: const Color(0xFFEF4444),
                       ),
-              ),
-              title: Text(
-                video.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-              ),
-              subtitle: Text(
-                'Added by ${video.addedBy}',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  color: AppTheme.textSlate,
-                ),
-              ),
-              trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFFFF0000)),
-              onTap: () async {
-                final ok = await YoutubeMetadataService.openVideo(video.url);
-                if (!ok && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Could not open video URL: ${video.url}'),
-                      backgroundColor: const Color(0xFFEF4444),
-                    ),
-                  );
-                }
-              },
-            );
-          }),
-        ],
+                    );
+                  }
+                },
+              );
+            }),
+          ],
+        ),
       ),
     );
   }

@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../notifications/data/repositories/notification_repository_impl.dart';
-import '../../../notifications/domain/entities/notification_item.dart';
 import '../../../notifications/domain/repositories/notification_repository.dart';
+import '../../../notifications/domain/services/schedule_notification_service.dart';
 import '../../../profile/domain/entities/team_role.dart';
+import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/entities/event.dart';
 import '../datasources/supabase_event_data_source.dart';
 import '../models/event_model.dart';
@@ -11,19 +11,37 @@ import '../models/event_model.dart';
 abstract class EventRepository {
   Future<List<Event>> getEvents();
   Future<Event?> getEventById(String id);
-  Future<Event> createOrUpdateEvent(Event event);
+  Future<Event> createOrUpdateEvent(
+    Event event, {
+    bool notify = true,
+    bool isNewSchedule = true,
+    bool? hasSetlist,
+  });
   Future<void> deleteEvent(String id);
   Future<void> confirmAssignment(String eventId, String userId);
-  Future<void> setAssignmentAvailability(String eventId, String userId, bool isAvailable, {String? userName});
+  Future<void> setAssignmentAvailability(
+    String eventId,
+    String userId,
+    bool isAvailable, {
+    String? userName,
+  });
+  Future<void> setRoleAvailability(
+    String eventId,
+    TeamRole role,
+    UserProfile user,
+    bool isAvailable,
+  );
 }
 
 class EventRepositoryImpl implements EventRepository {
   final SupabaseEventDataSource supabaseDataSource;
   final NotificationRepository? notificationRepository;
+  final ScheduleNotificationService? scheduleNotificationService;
 
   EventRepositoryImpl({
     required this.supabaseDataSource,
     this.notificationRepository,
+    this.scheduleNotificationService,
   });
 
   @override
@@ -38,67 +56,26 @@ class EventRepositoryImpl implements EventRepository {
   }
 
   @override
-  Future<Event> createOrUpdateEvent(Event event) async {
+  Future<Event> createOrUpdateEvent(
+    Event event, {
+    bool notify = true,
+    bool isNewSchedule = true,
+    bool? hasSetlist,
+  }) async {
     final model = EventModel.fromEntity(event);
     final saved = await supabaseDataSource.saveEvent(model);
 
-    // Auto-dispatch assignment notifications if notificationRepository is present
-    if (notificationRepository != null && event.assignedMembers.isNotEmpty) {
-      final dateStr = DateFormat('MMM d').format(event.dateTime);
-      for (final entry in event.assignedMembers.entries) {
-        final role = entry.key;
-        final isWorshipLeaderOrEmcee = role == TeamRole.worshipLeader ||
-            role.name.toLowerCase().contains('worship') ||
-            role.name.toLowerCase().contains('emcee') ||
-            role.name.toLowerCase().contains('mc') ||
-            role.displayName.toLowerCase().contains('worship') ||
-            role.displayName.toLowerCase().contains('emcee') ||
-            role.displayName.toLowerCase().contains('mc');
-
-        for (final member in entry.value) {
-          // 1. Role Assignment Notification
-          final notif = NotificationItem(
-            id: 'notif_assign_${saved.id}_${member.id}_${role.name}',
-            userId: member.id,
-            title: 'New Assignment: ${saved.title}',
-            message: 'You have been assigned as ${role.displayName} for ${saved.title} on $dateStr.',
-            type: NotificationType.eventAssignment,
-            eventId: saved.id,
-            createdAt: DateTime.now(),
-          );
-          notificationRepository!.sendNotification(notif).catchError((_) {});
-
-          // If member has name distinct from id, also dispatch by name for demo/offline matching
-          if (member.name.isNotEmpty && member.name != member.id) {
-            final notifByName = notif.copyWith(
-              id: 'notif_assign_${saved.id}_${member.name}_${role.name}',
-              userId: member.name,
-            );
-            notificationRepository!.sendNotification(notifByName).catchError((_) {});
-          }
-
-          // 2. Worship Leader & Emcee Setlist Notification
-          if (isWorshipLeaderOrEmcee) {
-            final setlistNotif = NotificationItem(
-              id: 'notif_setlist_${saved.id}_${member.id}',
-              userId: member.id,
-              title: 'Setlist Preparation: ${saved.title}',
-              message: 'Please prepare and finalize the song list for ${saved.title} on $dateStr.',
-              type: NotificationType.setlistAction,
-              eventId: saved.id,
-              createdAt: DateTime.now(),
-            );
-            notificationRepository!.sendNotification(setlistNotif).catchError((_) {});
-
-            if (member.name.isNotEmpty && member.name != member.id) {
-              final setlistNotifByName = setlistNotif.copyWith(
-                id: 'notif_setlist_${saved.id}_${member.name}',
-                userId: member.name,
-              );
-              notificationRepository!.sendNotification(setlistNotifByName).catchError((_) {});
-            }
-          }
-        }
+    if (notify) {
+      final service = scheduleNotificationService ??
+          (notificationRepository != null
+              ? ScheduleNotificationService(notificationRepository: notificationRepository!)
+              : null);
+      if (service != null) {
+        await service.notifyForSchedule(
+          saved,
+          isNewSchedule: isNewSchedule,
+          hasSetlist: hasSetlist,
+        );
       }
     }
 
@@ -112,50 +89,99 @@ class EventRepositoryImpl implements EventRepository {
 
   @override
   Future<void> confirmAssignment(String eventId, String userId) async {
-    final existing = await getEventById(eventId);
-    if (existing != null) {
-      final updatedConfirmed = Set<String>.from(existing.confirmedUserIds)..add(userId);
-      final updatedDeclined = Set<String>.from(existing.declinedUserIds)..remove(userId);
-      final updated = existing.copyWith(
-        confirmedUserIds: updatedConfirmed,
-        declinedUserIds: updatedDeclined,
-      );
-      await createOrUpdateEvent(updated);
-    }
+    await setAssignmentAvailability(eventId, userId, true);
   }
 
   @override
-  Future<void> setAssignmentAvailability(String eventId, String userId, bool isAvailable, {String? userName}) async {
+  Future<void> setAssignmentAvailability(
+    String eventId,
+    String userId,
+    bool isAvailable, {
+    String? userName,
+  }) async {
     final existing = await getEventById(eventId);
-    if (existing != null) {
-      final updatedConfirmed = Set<String>.from(existing.confirmedUserIds);
-      final updatedDeclined = Set<String>.from(existing.declinedUserIds);
-      if (isAvailable) {
-        updatedConfirmed.add(userId);
-        if (userName != null && userName.isNotEmpty) updatedConfirmed.add(userName);
-        updatedDeclined.remove(userId);
-        if (userName != null && userName.isNotEmpty) updatedDeclined.remove(userName);
-      } else {
-        updatedDeclined.add(userId);
-        if (userName != null && userName.isNotEmpty) updatedDeclined.add(userName);
-        updatedConfirmed.remove(userId);
-        if (userName != null && userName.isNotEmpty) updatedConfirmed.remove(userName);
-      }
-      final updated = existing.copyWith(
-        confirmedUserIds: updatedConfirmed,
-        declinedUserIds: updatedDeclined,
-      );
-      await createOrUpdateEvent(updated);
+    if (existing == null) return;
+
+    final updated = _applyAvailability(
+      existing,
+      userId: userId,
+      userName: userName,
+      isAvailable: isAvailable,
+    );
+    await createOrUpdateEvent(updated, notify: false);
+  }
+
+  @override
+  Future<void> setRoleAvailability(
+    String eventId,
+    TeamRole role,
+    UserProfile user,
+    bool isAvailable,
+  ) async {
+    final existing = await getEventById(eventId);
+    if (existing == null) return;
+
+    final updatedMembers = Map<TeamRole, List<UserProfile>>.from(
+      existing.assignedMembers.map((k, v) => MapEntry(k, List<UserProfile>.from(v))),
+    );
+    final currentRoleMembers = updatedMembers[role] ?? <UserProfile>[];
+    final alreadyAssigned = currentRoleMembers.any(
+      (m) =>
+          m.id == user.id ||
+          (m.name.trim().isNotEmpty &&
+              m.name.trim().toLowerCase() == user.name.trim().toLowerCase()),
+    );
+
+    if (isAvailable && !alreadyAssigned) {
+      currentRoleMembers.add(user);
+      updatedMembers[role] = currentRoleMembers;
     }
+
+    final updated = _applyAvailability(
+      existing.copyWith(assignedMembers: updatedMembers),
+      userId: user.id,
+      userName: user.name,
+      isAvailable: isAvailable,
+    );
+    await createOrUpdateEvent(updated, notify: false);
+  }
+
+  Event _applyAvailability(
+    Event existing, {
+    required String userId,
+    String? userName,
+    required bool isAvailable,
+  }) {
+    final updatedConfirmed = Set<String>.from(existing.confirmedUserIds);
+    final updatedDeclined = Set<String>.from(existing.declinedUserIds);
+    final identifiers = <String>[
+      userId,
+      if (userName != null && userName.isNotEmpty) userName,
+    ];
+
+    if (isAvailable) {
+      updatedConfirmed.addAll(identifiers);
+      updatedDeclined.removeAll(identifiers);
+    } else {
+      updatedDeclined.addAll(identifiers);
+      updatedConfirmed.removeAll(identifiers);
+    }
+
+    return existing.copyWith(
+      confirmedUserIds: updatedConfirmed,
+      declinedUserIds: updatedDeclined,
+    );
   }
 }
 
 final eventRepositoryProvider = Provider<EventRepository>((ref) {
   final supabaseDataSource = ref.watch(supabaseEventDataSourceProvider);
   final notificationRepo = ref.watch(notificationRepositoryProvider);
+  final scheduleNotificationService = ref.watch(scheduleNotificationServiceProvider);
   return EventRepositoryImpl(
     supabaseDataSource: supabaseDataSource,
     notificationRepository: notificationRepo,
+    scheduleNotificationService: scheduleNotificationService,
   );
 });
 

@@ -37,20 +37,43 @@ class NotificationService {
       if (context != null && context.mounted) {
         _showNotificationBanner(
           context: context,
-          eventId: eventId,
           title: 'New Service Assignment 🔔',
           body: '$userName assigned as $roleName for $eventTitle',
+          targetRoute: '/calendar/$eventId',
         );
       }
     });
   }
 
-  /// Show simulated push notification banner at top of screen
+  /// Show an urgent in-app reminder banner when a scheduled event within 3 days lacks a setlist.
+  void showSetlistReminderBanner({
+    required String eventId,
+    required String eventTitle,
+    required String countdownText,
+  }) {
+    final context = rootNavigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      _showNotificationBanner(
+        context: context,
+        title: 'Setlist Reminder: $eventTitle 🎶',
+        body: '$eventTitle is $countdownText and still has no setlist. Tap to create it.',
+        targetRoute: '/calendar/$eventId/setlist',
+        icon: Icons.queue_music_rounded,
+        accentColor: const Color(0xFFF59E0B),
+        actionLabel: 'Create Setlist',
+      );
+    }
+  }
+
+  /// Show in-app notification banner at top of screen
   void _showNotificationBanner({
     required BuildContext context,
-    required String eventId,
     required String title,
     required String body,
+    required String targetRoute,
+    IconData icon = Icons.notifications_active_rounded,
+    Color accentColor = AppTheme.primaryColor,
+    String actionLabel = 'Tap to view',
   }) {
     final messenger = ScaffoldMessenger.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -67,7 +90,7 @@ class NotificationService {
           child: InkWell(
             onTap: () {
               messenger.hideCurrentSnackBar();
-              handleNotificationTap(eventId);
+              handleRouteTap(targetRoute);
             },
             borderRadius: BorderRadius.circular(16),
             child: Container(
@@ -76,7 +99,7 @@ class NotificationService {
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: AppTheme.primaryColor.withValues(alpha: 0.5),
+                  color: accentColor.withValues(alpha: 0.5),
                   width: 1.5,
                 ),
                 boxShadow: const [
@@ -92,12 +115,12 @@ class NotificationService {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryColor.withValues(alpha: 0.15),
+                      color: accentColor.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Icons.notifications_active_rounded,
-                      color: AppTheme.primaryColor,
+                    child: Icon(
+                      icon,
+                      color: accentColor,
                       size: 24,
                     ),
                   ),
@@ -130,11 +153,11 @@ class NotificationService {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Tap to view',
+                    actionLabel,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryColor,
+                      color: accentColor,
                     ),
                   ),
                 ],
@@ -146,11 +169,16 @@ class NotificationService {
     );
   }
 
-  /// Deep link into Event Detail via GoRouter when notification is tapped
-  void handleNotificationTap(String eventId) {
+  /// Deep link into any route via GoRouter when notification is tapped
+  void handleRouteTap(String route) {
     final context = rootNavigatorKey.currentContext;
     if (context != null && context.mounted) {
-      context.go('/calendar/$eventId');
+      context.go(route);
     }
+  }
+
+  /// Deep link into Event Detail via GoRouter when notification is tapped
+  void handleNotificationTap(String eventId) {
+    handleRouteTap('/calendar/$eventId');
   }
 }

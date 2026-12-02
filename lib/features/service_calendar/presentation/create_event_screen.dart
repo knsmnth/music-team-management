@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/user_avatar_view.dart';
 import '../../auth/domain/providers/auth_provider.dart';
+import '../../notifications/domain/providers/notification_providers.dart';
 import '../../profile/domain/entities/team_role.dart';
 import '../../profile/domain/entities/user_profile.dart';
 import '../../profile/domain/providers/profile_provider.dart';
@@ -374,7 +375,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       );
 
       final repo = ref.read(eventRepositoryProvider);
-      await repo.createOrUpdateEvent(newEvent);
+      await repo.createOrUpdateEvent(newEvent, isNewSchedule: true);
 
       // Focus Calendar on the new event's date and month
       ref.read(selectedCalendarMonthProvider.notifier).state =
@@ -383,6 +384,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
           DateTime(newEvent.dateTime.year, newEvent.dateTime.month, newEvent.dateTime.day);
 
       ref.read(eventsRefreshTriggerProvider.notifier).state++;
+      ref.read(notificationsRefreshTriggerProvider.notifier).state++;
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

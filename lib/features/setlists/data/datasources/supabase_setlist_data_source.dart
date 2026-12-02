@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../domain/entities/setlist.dart';
 
 abstract class SupabaseSetlistDataSource {
@@ -46,7 +47,8 @@ class SupabaseSetlistDataSourceImpl implements SupabaseSetlistDataSource {
       final response = await supabase
           .from('setlists')
           .select()
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .timeout(SupabaseConfig.requestTimeout);
 
       final list = response as List<dynamic>;
       return list.map((json) => Setlist.fromJson(json as Map<String, dynamic>)).toList();
@@ -67,7 +69,8 @@ class SupabaseSetlistDataSourceImpl implements SupabaseSetlistDataSource {
           .from('setlists')
           .select()
           .eq('event_id', sanitizedEventId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(SupabaseConfig.requestTimeout);
 
       if (response != null) {
         return Setlist.fromJson(response);
@@ -78,7 +81,8 @@ class SupabaseSetlistDataSourceImpl implements SupabaseSetlistDataSource {
           .from('setlists')
           .select()
           .eq('id', sanitizedEventId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(SupabaseConfig.requestTimeout);
 
       if (directResponse != null) {
         return Setlist.fromJson(directResponse);
@@ -102,7 +106,8 @@ class SupabaseSetlistDataSourceImpl implements SupabaseSetlistDataSource {
           .from('setlists')
           .select()
           .eq('id', sanitizedId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(SupabaseConfig.requestTimeout);
 
       if (response != null) {
         return Setlist.fromJson(response);
@@ -113,7 +118,8 @@ class SupabaseSetlistDataSourceImpl implements SupabaseSetlistDataSource {
           .from('setlists')
           .select()
           .eq('event_id', sanitizedId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(SupabaseConfig.requestTimeout);
 
       if (eventResponse != null) {
         return Setlist.fromJson(eventResponse);

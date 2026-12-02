@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../models/event_model.dart';
 
 abstract class SupabaseEventDataSource {
@@ -53,7 +54,8 @@ class SupabaseEventDataSourceImpl implements SupabaseEventDataSource {
       final response = await supabase
           .from('events')
           .select()
-          .order('event_date', ascending: true);
+          .order('event_date', ascending: true)
+          .timeout(SupabaseConfig.requestTimeout);
 
       final list = response as List<dynamic>;
       final fetchedList = list.map((json) => EventModel.fromJson(json as Map<String, dynamic>)).toList();
@@ -73,7 +75,8 @@ class SupabaseEventDataSourceImpl implements SupabaseEventDataSource {
           .from('events')
           .select()
           .or('id.eq.$id,id.eq.$validId')
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(SupabaseConfig.requestTimeout);
 
       if (response == null) {
         return _memoryCache[validId] ?? _memoryCache[id];

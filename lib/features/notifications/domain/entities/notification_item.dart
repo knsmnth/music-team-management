@@ -2,11 +2,21 @@ import 'package:flutter/foundation.dart';
 
 enum NotificationType {
   eventAssignment,
+  scheduleCreated,
   setlistAction,
+  setlistReminder,
   general;
 
   static NotificationType fromString(String? value) {
     switch (value?.toLowerCase()) {
+      case 'schedulecreated':
+      case 'schedule_created':
+      case 'schedule':
+        return NotificationType.scheduleCreated;
+      case 'setlistreminder':
+      case 'setlist_reminder':
+      case 'reminder':
+        return NotificationType.setlistReminder;
       case 'setlistaction':
       case 'setlist_action':
       case 'setlist':
@@ -23,6 +33,10 @@ enum NotificationType {
 
   String get valueName {
     switch (this) {
+      case NotificationType.scheduleCreated:
+        return 'scheduleCreated';
+      case NotificationType.setlistReminder:
+        return 'setlistReminder';
       case NotificationType.setlistAction:
         return 'setlistAction';
       case NotificationType.general:

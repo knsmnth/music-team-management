@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
+import '../../../profile/domain/entities/team_role.dart';
+import '../../../service_calendar/data/repositories/event_repository_impl.dart';
 import '../../data/repositories/notification_repository_impl.dart';
 import '../../domain/entities/notification_item.dart';
 import '../../domain/providers/notification_providers.dart';
@@ -212,10 +214,64 @@ class NotificationCenterModal extends ConsumerWidget {
     );
   }
 
+  _NotificationStyle _styleFor(NotificationItem item) {
+    switch (item.type) {
+      case NotificationType.scheduleCreated:
+        return const _NotificationStyle(
+          color: Color(0xFF6366F1),
+          icon: Icons.calendar_month_rounded,
+          actionLabel: 'View Schedule →',
+        );
+      case NotificationType.setlistReminder:
+        return const _NotificationStyle(
+          color: Color(0xFFF59E0B),
+          icon: Icons.notification_important_rounded,
+          actionLabel: 'Create Setlist Now →',
+        );
+      case NotificationType.setlistAction:
+        final hasSetlistId = item.setlistId != null && item.setlistId!.isNotEmpty;
+        return _NotificationStyle(
+          color: const Color(0xFF10B981),
+          icon: Icons.queue_music_rounded,
+          actionLabel: hasSetlistId ? 'Open Setlist →' : 'Create Setlist →',
+        );
+      case NotificationType.general:
+        return const _NotificationStyle(
+          color: AppTheme.primaryColor,
+          icon: Icons.notifications_rounded,
+          actionLabel: 'View Details →',
+        );
+      case NotificationType.eventAssignment:
+        return const _NotificationStyle(
+          color: AppTheme.primaryColor,
+          icon: Icons.event_available_rounded,
+          actionLabel: 'View Service Event →',
+        );
+    }
+  }
+
+  String? _routeFor(NotificationItem item) {
+    if (item.type == NotificationType.setlistAction &&
+        item.setlistId != null &&
+        item.setlistId!.isNotEmpty) {
+      return '/setlists/${item.setlistId}';
+    }
+    if (item.eventId != null && item.eventId!.isNotEmpty) {
+      final isMakeSetlistPrompt = item.type == NotificationType.setlistReminder ||
+          (item.type == NotificationType.setlistAction &&
+              (item.setlistId == null || item.setlistId!.isEmpty));
+      return isMakeSetlistPrompt
+          ? '/calendar/${item.eventId}/setlist'
+          : '/calendar/${item.eventId}';
+    }
+    return null;
+  }
+
   Widget _buildNotificationCard(BuildContext context, WidgetRef ref, NotificationItem item, bool isDark) {
-    final isSetlist = item.type == NotificationType.setlistAction;
-    final primaryColor = isSetlist ? const Color(0xFF10B981) : AppTheme.primaryColor;
-    final iconData = isSetlist ? Icons.queue_music_rounded : Icons.event_available_rounded;
+    final style = _styleFor(item);
+    final primaryColor = style.color;
+    final iconData = style.icon;
+    final targetRoute = _routeFor(item);
 
     return Dismissible(
       key: Key(item.id),
@@ -246,8 +302,8 @@ class NotificationCenterModal extends ConsumerWidget {
 
             if (context.mounted) {
               Navigator.pop(context); // Close sheet
-              if (item.eventId != null && item.eventId!.isNotEmpty) {
-                context.push('/calendar/${item.eventId}');
+              if (targetRoute != null) {
+                context.push(targetRoute);
               }
             }
           },
@@ -315,12 +371,21 @@ class NotificationCenterModal extends ConsumerWidget {
                           height: 1.3,
                         ),
                       ),
-                      if (item.eventId != null && item.eventId!.isNotEmpty) ...[
+                      if (item.type == NotificationType.eventAssignment &&
+                          item.eventId != null &&
+                          item.eventId!.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _NotificationAvailabilityControls(
+                          notification: item,
+                          isDark: isDark,
+                        ),
+                      ],
+                      if (targetRoute != null) ...[
                         const SizedBox(height: 8),
                         Row(
                           children: [
                             Text(
-                              isSetlist ? 'Open Setlist →' : 'View Service Event →',
+                              style.actionLabel,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -364,6 +429,129 @@ class NotificationCenterModal extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NotificationStyle {
+  final Color color;
+  final IconData icon;
+  final String actionLabel;
+
+  const _NotificationStyle({
+    required this.color,
+    required this.icon,
+    required this.actionLabel,
+  });
+}
+
+class _NotificationAvailabilityControls extends ConsumerWidget {
+  final NotificationItem notification;
+  final bool isDark;
+
+  const _NotificationAvailabilityControls({
+    required this.notification,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
+    final eventId = notification.eventId;
+    if (user == null || eventId == null || eventId.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final eventAsync = ref.watch(eventByIdProvider(eventId));
+    final event = eventAsync.value;
+    if (event == null) {
+      return const SizedBox.shrink();
+    }
+
+    final isConfirmed = event.hasConfirmed(user.id) || event.hasConfirmed(user.name);
+    final isDeclined = event.hasDeclined(user.id) || event.hasDeclined(user.name);
+
+    Future<void> handleResponse(bool isAvailable) async {
+      final repo = ref.read(eventRepositoryProvider);
+
+      TeamRole? matchingRole;
+      for (final entry in event.assignedMembers.entries) {
+        final assignedHere = entry.value.any(
+          (m) =>
+              m.id == user.id ||
+              (m.name.trim().isNotEmpty &&
+                  m.name.trim().toLowerCase() == user.name.trim().toLowerCase()),
+        );
+        if (assignedHere || user.roles.contains(entry.key)) {
+          matchingRole = entry.key;
+          break;
+        }
+      }
+
+      if (matchingRole != null) {
+        await repo.setRoleAvailability(event.id, matchingRole, user, isAvailable);
+      } else {
+        await repo.setAssignmentAvailability(
+          event.id,
+          user.id,
+          isAvailable,
+          userName: user.name,
+        );
+      }
+
+      if (!notification.isRead) {
+        await ref.read(notificationRepositoryProvider).markAsRead(notification.id);
+      }
+
+      ref.read(eventsRefreshTriggerProvider.notifier).state++;
+      ref.invalidate(eventByIdProvider(event.id));
+      ref.invalidate(eventsStreamProvider);
+      ref.read(notificationsRefreshTriggerProvider.notifier).state++;
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        ElevatedButton.icon(
+          onPressed: () => handleResponse(true),
+          icon: const Icon(Icons.check_circle_rounded, size: 13),
+          label: const Text('Available'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isConfirmed
+                ? const Color(0xFF10B981)
+                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            foregroundColor: isConfirmed
+                ? Colors.white
+                : (isDark ? AppTheme.textLight : AppTheme.textDark),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            textStyle: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.bold),
+          ),
+        ),
+        ElevatedButton.icon(
+          onPressed: () => handleResponse(false),
+          icon: const Icon(Icons.cancel_rounded, size: 13),
+          label: const Text('Unavailable'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isDeclined
+                ? const Color(0xFFEF4444)
+                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            foregroundColor: isDeclined
+                ? Colors.white
+                : (isDark ? AppTheme.textLight : AppTheme.textDark),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            textStyle: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 }
