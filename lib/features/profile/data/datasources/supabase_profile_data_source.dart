@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../domain/entities/team_role.dart';
 import '../../domain/entities/user_profile.dart';
 import '../models/user_profile_model.dart';
@@ -39,39 +40,10 @@ class SupabaseProfileDataSourceImpl implements SupabaseProfileDataSource {
       profileImageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
     ),
     UserProfile(
-      id: '2a1c0d5e-9e99-4b8a-a816-022ccabf0001',
-      name: 'Alex Morgan',
-      email: 'alex.morgan@church.org',
-      roles: {TeamRole.worshipLeader, TeamRole.singer},
-      profileImageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-    ),
-    UserProfile(
-      id: '2a1c0d5e-9e99-4b8a-a816-022ccabf0002',
-      name: 'Jessica Taylor',
-      email: 'jessica.taylor@church.org',
-      roles: {TeamRole.singer, TeamRole.backUpSingers},
-      profileImageUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
-    ),
-    UserProfile(
-      id: '2a1c0d5e-9e99-4b8a-a816-022ccabf0003',
-      name: 'Ryan Smith',
-      email: 'ryan.smith@church.org',
-      roles: {TeamRole.singer, TeamRole.backUpSingers},
-      profileImageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-    ),
-    UserProfile(
-      id: '2a1c0d5e-9e99-4b8a-a816-022ccabf0004',
-      name: 'David Chen',
-      email: 'david.chen@church.org',
-      roles: {TeamRole.electricGuitarist, TeamRole.leadGuitarist},
-      profileImageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
-    ),
-    UserProfile(
-      id: '2a1c0d5e-9e99-4b8a-a816-022ccabf0005',
-      name: 'Michael Brown',
-      email: 'michael.brown@church.org',
-      roles: {TeamRole.bassist},
-      profileImageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150',
+      id: '33d4baf6-0bfa-4f99-92f3-3628c513ad67',
+      name: 'Keana Laraga',
+      email: 'laragakeanasamantha@gmail.com',
+      roles: {TeamRole.mediaOperator},
     ),
   ];
 
@@ -79,21 +51,22 @@ class SupabaseProfileDataSourceImpl implements SupabaseProfileDataSource {
   Future<List<UserProfile>> getAllProfiles() async {
     try {
       final supabase = client ?? Supabase.instance.client;
-      final response = await supabase.from('profiles').select().order('name', ascending: true);
+      final response = await supabase
+          .from('profiles')
+          .select()
+          .order('name', ascending: true)
+          .timeout(SupabaseConfig.requestTimeout);
       final list = response as List<dynamic>;
       final fetched = list.map((json) => UserProfileModel.fromJson(Map<String, dynamic>.from(json))).toList();
-      for (final p in fetched) {
-        final idx = _fallbackProfiles.indexWhere((f) => f.id == p.id);
-        if (idx >= 0) {
-          _fallbackProfiles[idx] = p;
-        } else {
-          _fallbackProfiles.add(p);
-        }
-      }
+
+      // Keep local in-memory fallback in sync with the database
+      _fallbackProfiles.clear();
+      _fallbackProfiles.addAll(fetched);
+
       return fetched;
     } catch (e, stack) {
       debugPrint('[SupabaseProfileDataSource] Error fetching profiles: $e\n$stack');
-      return _fallbackProfiles;
+      return List<UserProfile>.from(_fallbackProfiles);
     }
   }
 
@@ -101,7 +74,12 @@ class SupabaseProfileDataSourceImpl implements SupabaseProfileDataSource {
   Future<UserProfile?> getProfileById(String id) async {
     try {
       final supabase = client ?? Supabase.instance.client;
-      final response = await supabase.from('profiles').select().eq('id', id).maybeSingle();
+      final response = await supabase
+          .from('profiles')
+          .select()
+          .eq('id', id)
+          .maybeSingle()
+          .timeout(SupabaseConfig.requestTimeout);
       if (response == null) {
         return _fallbackProfiles.firstWhere((p) => p.id == id, orElse: () => _fallbackProfiles.first);
       }

@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/user_avatar_view.dart';
+import '../../../app_update/domain/providers/app_update_provider.dart';
+import '../../../app_update/presentation/widgets/app_updates_settings_card.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
 import '../../../service_calendar/data/repositories/event_repository_impl.dart';
 import '../../data/datasources/supabase_profile_data_source.dart';
@@ -26,6 +28,16 @@ class ProfilePage extends ConsumerStatefulWidget {
 
 class _ProfilePageState extends ConsumerState<ProfilePage> {
   final ImagePicker _picker = ImagePicker();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(appUpdateProvider.notifier).initializeAndAutoCheck();
+      }
+    });
+  }
 
   void _openEditPhotoModal(UserProfile user) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -430,82 +442,88 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   void _openManageMemberRolesModal() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final profilesAsync = ref.read(allProfilesProvider);
-    final profiles = List<UserProfile>.from(profilesAsync.value ?? []);
-    
-    // Sort profiles alphabetically by Name
-    profiles.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.8,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return Consumer(
+          builder: (context, ref, _) {
+            final profilesAsync = ref.watch(allProfilesProvider);
+            final rawProfiles = profilesAsync.value ?? [];
+            final profiles = List<UserProfile>.from(rawProfiles)
+              ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.8,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Assign Member Duties', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(sheetContext).pop()),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Assign Member Duties', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold)),
+                      IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(sheetContext).pop()),
+                    ],
+                  ),
+                  Text('Music Director / Admin Duty Assignment Panel (Alphabetical Order)', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.primaryColor, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 14),
+                  Expanded(
+                    child: profilesAsync.isLoading && profiles.isEmpty
+                        ? const Center(child: CircularProgressIndicator())
+                        : ListView.separated(
+                            itemCount: profiles.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final member = profiles[index];
+                              final isSelf = member.id == ref.read(authProvider)?.id;
+
+                              return ListTile(
+                                leading: UserAvatarView(
+                                  avatarUrl: member.profileImageUrl,
+                                  name: member.name,
+                                  radius: 20,
+                                ),
+                                title: Row(
+                                  children: [
+                                    Text(member.name, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
+                                    if (isSelf) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.primaryColor.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text('You', style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryColor)),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                subtitle: Text(
+                                  member.roles.isNotEmpty ? member.roles.map((r) => r.displayName).join(', ') : 'Unassigned (No Duty)',
+                                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: member.roles.isEmpty ? const Color(0xFFF59E0B) : AppTheme.textSlate),
+                                ),
+                                trailing: TextButton(
+                                  onPressed: () {
+                                    _openToggleMemberRoleDialog(member);
+                                  },
+                                  child: const Text('Edit Duties'),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
                 ],
               ),
-              Text('Music Director / Admin Duty Assignment Panel (Alphabetical Order)', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.primaryColor, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 14),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: profiles.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final member = profiles[index];
-                    final isSelf = member.id == ref.read(authProvider)?.id;
-
-                    return ListTile(
-                      leading: UserAvatarView(
-                        avatarUrl: member.profileImageUrl,
-                        name: member.name,
-                        radius: 20,
-                      ),
-                      title: Row(
-                        children: [
-                          Text(member.name, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
-                          if (isSelf) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryColor.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text('You', style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryColor)),
-                            ),
-                          ],
-                        ],
-                      ),
-                      subtitle: Text(
-                        member.roles.isNotEmpty ? member.roles.map((r) => r.displayName).join(', ') : 'Unassigned (No Duty)',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 11, color: member.roles.isEmpty ? const Color(0xFFF59E0B) : AppTheme.textSlate),
-                      ),
-                      trailing: TextButton(
-                        onPressed: () {
-                          _openToggleMemberRoleDialog(member);
-                        },
-                        child: const Text('Edit Duties'),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -562,6 +580,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       ref.read(authProvider.notifier).updateActiveProfile(updatedMember);
                     }
                     await ref.read(supabaseProfileDataSourceProvider).upsertProfile(updatedMember);
+                    ref.read(profilesRefreshTriggerProvider.notifier).state++;
                     ref.invalidate(allProfilesProvider);
                     if (context.mounted) {
                       Navigator.of(dialogContext).pop();
@@ -845,6 +864,78 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
+  Future<void> _confirmLogout(BuildContext context) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.logout_rounded,
+                color: Color(0xFFEF4444),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Log Out',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to log out of your account?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.textSlate,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Log Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref.read(authProvider.notifier).logout();
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          const SnackBar(
+            content: Text('Logged out successfully'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -855,179 +946,420 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final avatarUrl = user.profileImageUrl;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text('My Profile', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
+        title: Text(
+          'My Profile',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+        ),
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Avatar & Name Card
-            Stack(
-              children: [
-                UserAvatarView(
-                  avatarUrl: avatarUrl,
-                  name: user.name,
-                  radius: 52,
-                  fontSize: 32,
-                ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppTheme.primaryColor,
-                    child: IconButton(
-                      icon: const Icon(Icons.camera_alt_rounded, size: 16, color: Colors.white),
-                      onPressed: () => _openEditPhotoModal(user),
-                    ),
-                  ),
-                ),
-              ],
+            _ProfileHeaderCard(
+              user: user,
+              isDark: isDark,
+              onEditPhoto: () => _openEditPhotoModal(user),
             ),
-            const SizedBox(height: 16),
-            Text(
-              user.name,
-              style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.bold, color: isDark ? AppTheme.textLight : AppTheme.textDark),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              user.email,
-              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.textSlate),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // Assigned Duty Badges
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                if (user.isAdmin)
-                  Chip(
-                    avatar: const Icon(Icons.admin_panel_settings_rounded, size: 16, color: Colors.white),
-                    label: Text('System Admin', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 11)),
-                    backgroundColor: const Color(0xFF8B5CF6),
-                  ),
-                if (user.roles.isEmpty && !user.isAdmin)
-                  Chip(
-                    label: Text('Pending Duty Assignment', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: const Color(0xFFD97706), fontSize: 11)),
-                    backgroundColor: const Color(0xFFFEF3C7),
-                  ),
-                ...user.roles.map(
-                  (role) => Chip(
-                    label: Text(role.displayName, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 11)),
-                    backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
-                    labelStyle: const TextStyle(color: AppTheme.primaryColor),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 28),
-
-            // Music Director / Admin Management Controls
             if (user.canAssignRoles) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Music Director Controls', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.primaryColor)),
+              const _SettingsSectionHeader(
+                title: 'Music Director Controls',
+                accentColor: AppTheme.primaryColor,
               ),
-              const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(
-                  color: isDark ? AppTheme.cardColorDark : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              const SizedBox(height: 8),
+              _SettingsGroupCard(
+                isDark: isDark,
+                children: [
+                  _SettingsRow(
+                    icon: Icons.manage_accounts_rounded,
+                    iconColor: AppTheme.primaryColor,
+                    title: 'Assign Team Member Duties',
+                    subtitle: 'Set roles & positions for members',
+                    onTap: _openManageMemberRolesModal,
+                  ),
+                  const Divider(height: 1),
+                  _SettingsRow(
+                    icon: Icons.badge_rounded,
+                    iconColor: const Color(0xFF8B5CF6),
+                    title: 'Manage Available Team Roles',
+                    subtitle: 'Add or remove roster roles',
+                    onTap: _openManageTeamRolesModal,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
+
+            const _SettingsSectionHeader(title: 'Account Settings'),
+            const SizedBox(height: 8),
+            _SettingsGroupCard(
+              isDark: isDark,
+              children: [
+                _SettingsRow(
+                  icon: Icons.person_outline_rounded,
+                  iconColor: AppTheme.primaryColor,
+                  title: 'Account Information',
+                  subtitle: 'Name, email & permissions',
+                  onTap: () => _openAccountInfoModal(user),
                 ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.manage_accounts_rounded, color: AppTheme.primaryColor),
-                      title: Text('Assign Team Member Duties', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: Text('Manage service duties & positions for all profiles', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _openManageMemberRolesModal,
+                const Divider(height: 1),
+                _SettingsRow(
+                  icon: Icons.lock_outline_rounded,
+                  iconColor: const Color(0xFF8B5CF6),
+                  title: 'Change Password',
+                  subtitle: 'Update your password',
+                  onTap: _openChangePasswordModal,
+                ),
+                const Divider(height: 1),
+                _SettingsRow(
+                  icon: Icons.bug_report_outlined,
+                  iconColor: const Color(0xFFF59E0B),
+                  title: 'Report App Status & Feedback',
+                  subtitle: 'Send feedback or bug report',
+                  onTap: () => _openFeedbackModal(user),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+
+            const AppUpdatesSettingsCard(),
+            const SizedBox(height: 22),
+
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () => _confirmLogout(context),
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  size: 18,
+                  color: Color(0xFFEF4444),
+                ),
+                label: Text(
+                  'Log Out',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: const Color(0xFFEF4444),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.08),
+                  side: BorderSide(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.35),
+                    width: 1.2,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileHeaderCard extends StatelessWidget {
+  final UserProfile user;
+  final bool isDark;
+  final VoidCallback onEditPhoto;
+
+  const _ProfileHeaderCard({
+    required this.user,
+    required this.isDark,
+    required this.onEditPhoto,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.cardColorDark : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  UserAvatarView(
+                    avatarUrl: user.profileImageUrl,
+                    name: user.name,
+                    radius: 32,
+                    fontSize: 21,
+                  ),
+                  Positioned(
+                    bottom: -2,
+                    right: -2,
+                    child: Material(
+                      color: AppTheme.primaryColor,
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: isDark ? AppTheme.cardColorDark : Colors.white,
+                          width: 2,
+                        ),
+                      ),
+                      child: InkWell(
+                        onTap: onEditPhoto,
+                        customBorder: const CircleBorder(),
+                        child: const Padding(
+                          padding: EdgeInsets.all(5),
+                          child: Icon(
+                            Icons.camera_alt_rounded,
+                            size: 13,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.badge_rounded, color: Color(0xFF8B5CF6)),
-                      title: Text('Manage Available Team Roles', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: Text('Add, edit, or remove roles for rosters & profiles', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _openManageTeamRolesModal,
+                  ),
+                ],
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.name,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user.email,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: AppTheme.textSlate,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
             ],
-
-            // Account & App Settings Section
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Account Settings', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: isDark ? AppTheme.textLight : AppTheme.textDark)),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              decoration: BoxDecoration(
-                color: isDark ? AppTheme.cardColorDark : Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (user.isAdmin)
+                const _RolePill(
+                  label: 'System Admin',
+                  icon: Icons.admin_panel_settings_rounded,
+                  backgroundColor: Color(0xFF8B5CF6),
+                  foregroundColor: Colors.white,
+                ),
+              if (user.roles.isEmpty && !user.isAdmin)
+                const _RolePill(
+                  label: 'Pending Duty Assignment',
+                  backgroundColor: Color(0xFFFEF3C7),
+                  foregroundColor: Color(0xFFD97706),
+                ),
+              ...user.roles.map(
+                (role) => _RolePill(
+                  label: role.displayName,
+                  backgroundColor:
+                      AppTheme.primaryColor.withValues(alpha: 0.12),
+                  foregroundColor: AppTheme.primaryColor,
+                ),
               ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RolePill extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  const _RolePill({
+    required this.label,
+    this.icon,
+    required this.backgroundColor,
+    required this.foregroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: foregroundColor),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: foregroundColor,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsSectionHeader extends StatelessWidget {
+  final String title;
+  final Color? accentColor;
+
+  const _SettingsSectionHeader({
+    required this.title,
+    this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Text(
+      title,
+      style: GoogleFonts.plusJakartaSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.4,
+        color: accentColor ?? (isDark ? AppTheme.textLight : AppTheme.textSlate),
+      ),
+    );
+  }
+}
+
+class _SettingsGroupCard extends StatelessWidget {
+  final bool isDark;
+  final List<Widget> children;
+
+  const _SettingsGroupCard({
+    required this.isDark,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isDark ? AppTheme.cardColorDark : Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(children: children),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _SettingsRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 20, color: iconColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.person_outline_rounded, color: AppTheme.primaryColor),
-                    title: Text('Account Information', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: Text('Name, email address & permissions', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
-                    onTap: () => _openAccountInfoModal(user),
+                  Text(
+                    title,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    ),
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline_rounded, color: Color(0xFF8B5CF6)),
-                    title: Text('Change Password', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: Text('Update account security password', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
-                    onTap: _openChangePasswordModal,
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.bug_report_outlined, color: Color(0xFFF59E0B)),
-                    title: Text('Report App Status & Feedback', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: Text('Sends email to laragakeanasamantha@gmail.com', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate)),
-                    onTap: () => _openFeedbackModal(user),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      color: AppTheme.textSlate,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 32),
-
-            // Prominent Log Out Button
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  await ref.read(authProvider.notifier).logout();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Logged out successfully'), behavior: SnackBarBehavior.floating),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
-                label: Text('Log Out', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 15, color: const Color(0xFFEF4444))),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-              ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppTheme.textSlate,
+              size: 20,
             ),
-            const SizedBox(height: 24),
           ],
         ),
       ),

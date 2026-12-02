@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../domain/entities/team_role.dart';
 
 abstract class SupabaseTeamRoleDataSource {
@@ -23,7 +24,8 @@ class SupabaseTeamRoleDataSourceImpl implements SupabaseTeamRoleDataSource {
       final response = await supabase
           .from('team_roles')
           .select()
-          .order('display_name', ascending: true);
+          .order('display_name', ascending: true)
+          .timeout(SupabaseConfig.requestTimeout);
 
       final list = response as List<dynamic>;
       if (list.isEmpty) {
