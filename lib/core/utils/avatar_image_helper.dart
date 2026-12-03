@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'avatar_image_helper_stub.dart'
+    if (dart.library.io) 'avatar_image_helper_io.dart' as local_avatar;
 
 /// Helper to safely obtain an ImageProvider for any avatar URL format:
 /// - HTTPS/HTTP remote web URLs
 /// - Base64 data URLs (data:image/jpeg;base64,...)
-/// - Local filesystem paths (/data/user/0/... or file:///...)
+/// - Local filesystem paths on native platforms (/data/user/0/... or file:///...)
 ImageProvider? getAvatarImageProvider(String? avatarUrl) {
   if (avatarUrl == null || avatarUrl.trim().isEmpty) return null;
   final cleanUrl = avatarUrl.trim();
@@ -23,13 +24,5 @@ ImageProvider? getAvatarImageProvider(String? avatarUrl) {
     }
   }
 
-  try {
-    final filePath = cleanUrl.startsWith('file://') ? cleanUrl.replaceFirst('file://', '') : cleanUrl;
-    final file = File(filePath);
-    if (file.existsSync()) {
-      return FileImage(file);
-    }
-  } catch (_) {}
-
-  return null;
+  return local_avatar.getLocalFileImageProvider(cleanUrl);
 }
