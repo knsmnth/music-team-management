@@ -41,7 +41,7 @@ class _FakeGdriveUpdateService extends GdriveUpdateService {
     AppVersionInfo versionInfo, {
     required void Function(int received, int total) onProgress,
     CancelToken? cancelToken,
-    Directory? targetDirectory,
+    Object? targetDirectory,
   }) async {
     onProgress(512, 1024);
     onProgress(1024, 1024);
@@ -340,6 +340,76 @@ void main() {
       expect(state.status, AppUpdateStatus.upToDate);
       expect(state.hasAvailableUpdate, isFalse);
       expect(state.latestVersion, isNull);
+    });
+
+    test('skips Google Drive APK check on non-Android platforms (iOS/Web)', () async {
+      final fakeService = _FakeGdriveUpdateService()
+        ..errorToThrow = StateError('Should not query Google Drive on iOS/Web');
+      final fakePrefs = _FakePreferencesService()
+        ..stored = const AppUpdatePreferences(autoCheckEnabled: true);
+      final fakeInstaller = _FakeInstallerChannel()
+        ..isAndroidInAppInstallSupported = false
+        ..installedVersion = '1.0.1'
+        ..installedBuildNumber = 2;
+
+      final container = ProviderContainer(
+        overrides: [
+          gdriveUpdateServiceProvider.overrideWithValue(fakeService),
+          appUpdatePreferencesServiceProvider.overrideWithValue(fakePrefs),
+          appInstallerChannelProvider.overrideWithValue(fakeInstaller),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(appUpdateProvider.notifier).initializeAndAutoCheck();
+      final state = container.read(appUpdateProvider);
+
+      expect(state.status, AppUpdateStatus.idle);
+      expect(state.installedVersion, '1.0.1');
+      expect(state.installedBuildNumber, 2);
+      expect(state.shouldShowStartupPrompt, isFalse);
+    });
+
+    testWidgets('AppUpdatesSettingsCard shows version-only card on iOS/Web', (tester) async {
+      final fakePrefs = _FakePreferencesService()
+        ..stored = const AppUpdatePreferences(autoCheckEnabled: true);
+      final fakeInstaller = _FakeInstallerChannel()
+        ..isAndroidInAppInstallSupported = false
+        ..installedVersion = '1.0.1'
+        ..installedBuildNumber = 2;
+
+      final testUser = UserProfile(
+        id: 'user-ios',
+        name: 'iOS Member',
+        email: 'ios@church.org',
+        roles: {TeamRole.singer},
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(() => _FakeAuthNotifier(testUser)),
+            appUpdatePreferencesServiceProvider.overrideWithValue(fakePrefs),
+            appInstallerChannelProvider.overrideWithValue(fakeInstaller),
+          ],
+          child: const MaterialApp(
+            home: ProfilePage(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('App Updates'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(find.text('Version 1.0.1 (Build 2)'), findsOneWidget);
+      expect(find.text('Managed via TestFlight / App Store'), findsOneWidget);
+      expect(find.text('Check for Updates'), findsNothing);
+      expect(find.text('Auto-check for updates'), findsNothing);
     });
   });
 }

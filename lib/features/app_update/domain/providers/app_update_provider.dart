@@ -1,10 +1,12 @@
-import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/app_update_config.dart';
+import '../../../../core/services/local_user_cache_stub.dart'
+    if (dart.library.io) '../../../../core/services/local_user_cache_io.dart'
+    as file_cache;
 import '../../domain/entities/app_version_info.dart';
 import '../../data/services/android_app_installer_channel.dart';
 import '../../data/services/app_update_preferences_service.dart';
@@ -140,6 +142,11 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
       lastCheckedAt: prefs.lastCheckedAt,
     );
 
+    // Google Drive APK updates are Android-only; skip checks on iOS and Web/PWA.
+    if (!installer.isAndroidInAppInstallSupported) {
+      return;
+    }
+
     if (prefs.autoCheckEnabled && AppUpdateConfig.isConfigured) {
       await checkForUpdates(isAutoCheck: true);
     }
@@ -154,6 +161,17 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
 
     final installer = ref.read(appInstallerChannelProvider);
     final installed = await installer.getInstalledAppVersion();
+
+    if (!installer.isAndroidInAppInstallSupported) {
+      state = state.copyWith(
+        status: AppUpdateStatus.idle,
+        installedVersion: installed.version,
+        installedBuildNumber: installed.buildNumber,
+        clearError: true,
+        shouldShowStartupPrompt: false,
+      );
+      return;
+    }
 
     state = state.copyWith(
       status: AppUpdateStatus.checking,
@@ -240,7 +258,7 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
 
     // If APK was already downloaded for this version, jump straight to install.
     final existingPath = state.downloadedApkPath;
-    if (existingPath != null && await File(existingPath).exists()) {
+    if (existingPath != null && await file_cache.localFileExists(existingPath)) {
       await _installDownloadedApk(existingPath);
       return;
     }
@@ -334,7 +352,7 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
 
   Future<void> retryInstallAfterPermission() async {
     final path = state.downloadedApkPath;
-    if (path == null || !await File(path).exists()) {
+    if (path == null || !await file_cache.localFileExists(path)) {
       await downloadAndInstallUpdate();
       return;
     }

@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+import '../../../../core/services/local_user_cache_stub.dart'
+    if (dart.library.io) '../../../../core/services/local_user_cache_io.dart'
+    as file_cache;
 
 /// Persisted preferences for the in-app Google Drive update checker.
 @immutable
@@ -47,14 +48,10 @@ class AppUpdatePreferencesService {
   Future<AppUpdatePreferences> load() async {
     if (kIsWeb) return const AppUpdatePreferences();
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/$_fileName');
-      if (await file.exists()) {
-        final content = await file.readAsString();
-        if (content.trim().isNotEmpty) {
-          final jsonMap = jsonDecode(content) as Map<String, dynamic>;
-          return AppUpdatePreferences.fromJson(jsonMap);
-        }
+      final content = await file_cache.readAppDocFile(_fileName);
+      if (content != null && content.trim().isNotEmpty) {
+        final jsonMap = jsonDecode(content) as Map<String, dynamic>;
+        return AppUpdatePreferences.fromJson(jsonMap);
       }
     } catch (e) {
       debugPrint('[AppUpdatePreferencesService] Error loading preferences: $e');
@@ -65,9 +62,7 @@ class AppUpdatePreferencesService {
   Future<void> save(AppUpdatePreferences prefs) async {
     if (kIsWeb) return;
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/$_fileName');
-      await file.writeAsString(jsonEncode(prefs.toJson()), flush: true);
+      await file_cache.writeAppDocFile(_fileName, jsonEncode(prefs.toJson()));
     } catch (e) {
       debugPrint('[AppUpdatePreferencesService] Error saving preferences: $e');
     }

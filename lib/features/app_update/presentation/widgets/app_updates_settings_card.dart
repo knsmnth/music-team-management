@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,7 +10,7 @@ import '../../domain/providers/app_update_provider.dart';
 import 'update_available_dialog.dart';
 
 /// Settings card inside `ProfilePage` for viewing installed version, toggling
-/// startup auto-checks, and downloading/installing Google Drive updates.
+/// startup auto-checks, and downloading/installing Google Drive updates on Android.
 class AppUpdatesSettingsCard extends ConsumerWidget {
   const AppUpdatesSettingsCard({super.key});
 
@@ -17,8 +18,10 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(appUpdateProvider);
     final notifier = ref.read(appUpdateProvider.notifier);
+    final isAndroidInAppInstallSupported =
+        ref.watch(appInstallerChannelProvider).isAndroidInAppInstallSupported;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasUpdate = state.hasAvailableUpdate;
+    final hasUpdate = isAndroidInAppInstallSupported && state.hasAvailableUpdate;
     final latest = state.latestVersion;
 
     return Column(
@@ -108,10 +111,15 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _buildStatusSubtitle(state),
+                            isAndroidInAppInstallSupported
+                                ? _buildStatusSubtitle(state)
+                                : (kIsWeb
+                                    ? 'Web App updates automatically on refresh'
+                                    : 'Managed via TestFlight / App Store'),
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
-                              color: state.status == AppUpdateStatus.error
+                              color: isAndroidInAppInstallSupported &&
+                                      state.status == AppUpdateStatus.error
                                   ? const Color(0xFFEF4444)
                                   : AppTheme.textSlate,
                             ),
@@ -122,129 +130,133 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (state.status == AppUpdateStatus.checking)
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else if (!hasUpdate &&
-                        state.status != AppUpdateStatus.downloading &&
-                        state.status != AppUpdateStatus.awaitingPermission)
-                      TextButton(
-                        onPressed: () => notifier.checkForUpdates(),
-                        style: TextButton.styleFrom(
-                          backgroundColor:
-                              AppTheme.primaryColor.withValues(alpha: 0.1),
-                          foregroundColor: AppTheme.primaryColor,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          textStyle: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        child: const Text('Check for Updates'),
-                      ),
-                  ],
-                ),
-              ),
-              if (state.status == AppUpdateStatus.downloading) ...[
-                const Divider(height: 1),
-                _buildDownloadingTile(state, notifier),
-              ] else if (state.status == AppUpdateStatus.awaitingPermission) ...[
-                const Divider(height: 1),
-                _buildPermissionTile(notifier),
-              ] else if (hasUpdate && latest != null) ...[
-                const Divider(height: 1),
-                _buildAvailableUpdateTile(
-                  context: context,
-                  isDark: isDark,
-                  state: state,
-                  notifier: notifier,
-                ),
-              ],
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.autorenew_rounded,
-                        size: 20,
-                        color: Color(0xFF8B5CF6),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Auto-check for updates',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                              color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    if (isAndroidInAppInstallSupported) ...[
+                      if (state.status == AppUpdateStatus.checking)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else if (!hasUpdate &&
+                          state.status != AppUpdateStatus.downloading &&
+                          state.status != AppUpdateStatus.awaitingPermission)
+                        TextButton(
+                          onPressed: () => notifier.checkForUpdates(),
+                          style: TextButton.styleFrom(
+                            backgroundColor:
+                                AppTheme.primaryColor.withValues(alpha: 0.1),
+                            foregroundColor: AppTheme.primaryColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Check for updates on app launch',
-                            style: GoogleFonts.plusJakartaSans(
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            textStyle: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
-                              color: AppTheme.textSlate,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: state.autoCheckEnabled,
-                      activeThumbColor: AppTheme.primaryColor,
-                      onChanged: notifier.setAutoCheckEnabled,
-                    ),
+                          child: const Text('Check for Updates'),
+                        ),
+                    ],
                   ],
                 ),
               ),
-              if (state.status == AppUpdateStatus.error) ...[
+              if (isAndroidInAppInstallSupported) ...[
+                if (state.status == AppUpdateStatus.downloading) ...[
+                  const Divider(height: 1),
+                  _buildDownloadingTile(state, notifier),
+                ] else if (state.status == AppUpdateStatus.awaitingPermission) ...[
+                  const Divider(height: 1),
+                  _buildPermissionTile(notifier),
+                ] else if (hasUpdate && latest != null) ...[
+                  const Divider(height: 1),
+                  _buildAvailableUpdateTile(
+                    context: context,
+                    isDark: isDark,
+                    state: state,
+                    notifier: notifier,
+                  ),
+                ],
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.open_in_new_rounded,
-                    color: AppTheme.textSlate,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.autorenew_rounded,
+                          size: 20,
+                          color: Color(0xFF8B5CF6),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Auto-check for updates',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Check for updates on app launch',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                color: AppTheme.textSlate,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: state.autoCheckEnabled,
+                        activeThumbColor: AppTheme.primaryColor,
+                        onChanged: notifier.setAutoCheckEnabled,
+                      ),
+                    ],
                   ),
-                  title: Text(
-                    'Open in Google Drive',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Download directly from the APP Update folder',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
+                ),
+                if (state.status == AppUpdateStatus.error) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.open_in_new_rounded,
                       color: AppTheme.textSlate,
                     ),
+                    title: Text(
+                      'Open in Google Drive',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Download directly from the APP Update folder',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        color: AppTheme.textSlate,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: notifier.openDriveFallback,
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: notifier.openDriveFallback,
-                ),
+                ],
               ],
             ],
           ),

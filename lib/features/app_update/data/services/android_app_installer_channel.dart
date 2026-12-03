@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/config/app_update_config.dart';
@@ -22,7 +21,8 @@ class MethodChannelAppInstaller implements AppInstallerChannel {
       MethodChannel('com.example.worship_management/app_updater');
 
   @override
-  bool get isAndroidInAppInstallSupported => !kIsWeb && Platform.isAndroid;
+  bool get isAndroidInAppInstallSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   Future<({String version, int buildNumber})> getInstalledAppVersion() async {
