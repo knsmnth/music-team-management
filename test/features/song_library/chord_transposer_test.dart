@@ -77,5 +77,77 @@ Hallelujah''';
       expect(lines[3].isHeader, isTrue);
       expect(lines[3].directiveValue, equals('Verse 1'));
     });
+
+    test('parses unnumbered [Verse] and numbered [Chorus 2] as section headers', () {
+      const content = '[Verse]\n[C]Hello\n[Chorus 2]\n[G]World';
+      final lines = ChordTransposer.parseChordPro(content);
+
+      expect(lines[0].isHeader, isTrue);
+      expect(lines[0].directiveValue, equals('Verse'));
+      expect(lines[2].isHeader, isTrue);
+      expect(lines[2].directiveValue, equals('Chorus 2'));
+    });
+  });
+
+  group('Pasted Chord Chart Detection & Conversion Tests', () {
+    test('isValidChordToken and isChordLine accurately separate chords from lyrics', () {
+      expect(ChordTransposer.isValidChordToken('G'), isTrue);
+      expect(ChordTransposer.isValidChordToken('D/F#'), isTrue);
+      expect(ChordTransposer.isValidChordToken('F#m7'), isTrue);
+      expect(ChordTransposer.isValidChordToken('Bbsus4'), isTrue);
+      expect(ChordTransposer.isValidChordToken('Cmaj7'), isTrue);
+
+      expect(ChordTransposer.isValidChordToken('am'), isFalse);
+      expect(ChordTransposer.isValidChordToken('Amazing'), isFalse);
+      expect(ChordTransposer.isValidChordToken('I'), isFalse);
+
+      expect(ChordTransposer.isChordLine('C       G       Am      F'), isTrue);
+      expect(ChordTransposer.isChordLine('| D | A/C# | Bm7 | G |'), isTrue);
+      expect(ChordTransposer.isChordLine('A great and mighty God'), isFalse);
+      expect(ChordTransposer.isChordLine('I will praise You'), isFalse);
+      expect(ChordTransposer.isChordLine('A'), isFalse);
+    });
+
+    test('convertPastedToChordPro converts chords-over-lyrics and section headers', () {
+      const pasted = '''Verse 1:
+C                     G
+Your love is amazing, steady and strong
+Am                       F
+Holding my life when the journey is long
+
+Chorus
+F             C            G          Am
+Great is Your faithfulness, Lord unto me''';
+
+      final converted = ChordTransposer.convertPastedToChordPro(pasted);
+
+      expect(converted, contains('[Verse 1]'));
+      expect(converted, contains('[Chorus]'));
+      expect(converted, contains('[C]Your love is amazing, [G]steady and strong'));
+      expect(converted, contains('[Am]Holding my life when the [F]journey is long'));
+      expect(converted, contains('[F]Great is Your [C]faithfulness, [G]Lord unto [Am]me'));
+      expect(ChordTransposer.hasChords(converted), isTrue);
+    });
+
+    test('convertPastedToChordPro handles Intro chord lines and parenthesized chords', () {
+      const pasted = '''Intro: C  G  Am  F
+(C)Amazing (D/F#)grace (x2)''';
+
+      final converted = ChordTransposer.convertPastedToChordPro(pasted);
+      expect(converted, contains('[Intro]'));
+      expect(converted, contains('[C]   [G]   [Am]   [F]'));
+      expect(converted, contains('[C]Amazing [D/F#]grace (x2)'));
+    });
+
+    test('convertPastedToChordPro preserves plain lyrics and existing ChordPro', () {
+      const plainLyrics = 'Your love is amazing\nA wonderful grace';
+      expect(ChordTransposer.convertPastedToChordPro(plainLyrics), equals(plainLyrics));
+
+      const alreadyChordPro = '[Verse 1]\n[C]Amazing [G]grace';
+      expect(
+        ChordTransposer.convertPastedToChordPro(alreadyChordPro),
+        equals(alreadyChordPro),
+      );
+    });
   });
 }

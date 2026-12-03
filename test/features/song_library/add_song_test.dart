@@ -201,5 +201,158 @@ Ikaw ang nagmugna ning kalibutan''';
       expect(find.text('G'), findsWidgets);
       expect(find.text('C'), findsWidgets);
     });
+
+    testWidgets('ChordProView keeps lyrics on same line when chord is inserted mid-line', (tester) async {
+      const line = '[C]Your love is amazing, [G]steady and strong';
+
+      // Width 520px in Ahem test font (14px/char):
+      // Whole segment "[G]steady and strong" (17 chars = 238px) wouldn't fit
+      // after "[C]Your love is amazing, " (22 chars = 308px -> 546px > 520px),
+      // yet "steady " alone (7 chars = 98px -> 406px <= 520px) stays on row 1.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 520,
+              child: ChordProView(
+                content: line,
+                originalKey: 'C',
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final yourTopLeft = tester.getTopLeft(find.text('Your '));
+      final amazingTopLeft = tester.getTopLeft(find.text('amazing, '));
+      final steadyTopLeft = tester.getTopLeft(find.text('steady '));
+      final gChordTopLeft = tester.getTopLeft(find.text('G'));
+
+      // "Your ", "amazing, ", and "steady " must stay on the same lyric row
+      expect((steadyTopLeft.dy - yourTopLeft.dy).abs(), lessThan(2.0));
+      expect((steadyTopLeft.dy - amazingTopLeft.dy).abs(), lessThan(2.0));
+      // Chord "G" sits directly above "steady "
+      expect(gChordTopLeft.dy, lessThan(steadyTopLeft.dy));
+      expect((gChordTopLeft.dx - steadyTopLeft.dx).abs(), lessThan(4.0));
+    });
+
+    testWidgets('ChordProView keeps mid-word chord clusters unbroken and skips fake chords on plain lyrics', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 140,
+              child: ChordProView(
+                content: 'O Dios ama[C]han',
+                originalKey: 'C',
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final amaTopLeft = tester.getTopLeft(find.text('ama'));
+      final hanTopLeft = tester.getTopLeft(find.text('han'));
+      expect((amaTopLeft.dy - hanTopLeft.dy).abs(), lessThan(2.0));
+
+      // Plain lyrics without chords render without inventing chords
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ChordProView(
+              content: 'Just plain worship lyrics\nWith no chords yet',
+              originalKey: 'C',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('Just plain worship lyrics'), findsOneWidget);
+      expect(find.text('C'), findsNothing);
+      expect(find.text('G'), findsNothing);
+    });
+
+    testWidgets('AddEditSongScreen starts blank, has Paste button, and auto-converts pasted chords-over-lyrics', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: AddEditSongScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Blank lyrics box on new song & Paste button visible
+      expect(find.text('Paste'), findsOneWidget);
+      final formFields = find.byType(TextFormField);
+      final lyricsField = tester.widget<TextFormField>(formFields.last);
+      expect(lyricsField.controller!.text, isEmpty);
+
+      // Simulate pasting a chords-over-lyrics chart
+      const pastedChart = '''Verse 1:
+G                 D
+Amazing grace how sweet the sound''';
+
+      await tester.enterText(formFields.last, pastedChart);
+      await tester.pumpAndSettle();
+
+      // Verify editor auto-converted to ChordPro syntax
+      expect(lyricsField.controller!.text, contains('[Verse 1]'));
+      expect(lyricsField.controller!.text, contains('[G]Amazing'));
+      expect(lyricsField.controller!.text, contains('[D]'));
+
+      // Switch to Live Preview and verify rendered chords & section header
+      await tester.tap(find.text('Live Preview'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('VERSE 1'), findsOneWidget);
+      expect(find.text('G'), findsWidgets);
+      expect(find.text('D'), findsWidgets);
+    });
+
+    testWidgets('Inserting chord mid-line via QuickChordToolbar keeps lyrics on same row in Live Preview', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(600, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: AddEditSongScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final formFields = find.byType(TextFormField);
+      final lyricsController = tester.widget<TextFormField>(formFields.last).controller!;
+
+      // Type plain lyrics and place cursor before "grace"
+      await tester.enterText(formFields.last, 'Amazing grace how sweet');
+      lyricsController.selection = const TextSelection.collapsed(offset: 8);
+      await tester.pumpAndSettle();
+
+      // Tap 'G' from QuickChordToolbar
+      await tester.tap(find.text('G').last);
+      await tester.pumpAndSettle();
+
+      expect(lyricsController.text, equals('Amazing [G]grace how sweet'));
+
+      // Switch to Live Preview and check 'Amazing ' and 'grace how sweet' are on the same line
+      await tester.tap(find.text('Live Preview'));
+      await tester.pumpAndSettle();
+
+      final amazingPos = tester.getTopLeft(find.text('Amazing '));
+      final gracePos = tester.getTopLeft(find.text('grace how sweet'));
+      final gChordPos = tester.getTopLeft(find.text('G'));
+
+      expect((gracePos.dy - amazingPos.dy).abs(), lessThan(2.0));
+      expect(gChordPos.dy, lessThan(gracePos.dy));
+      expect((gChordPos.dx - gracePos.dx).abs(), lessThan(4.0));
+    });
   });
 }

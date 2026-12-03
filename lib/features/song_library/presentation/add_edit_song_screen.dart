@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -35,6 +36,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
   late final TextEditingController _bpmController;
   late final TextEditingController _ccliController;
   late final TextEditingController _contentController;
+  final FocusNode _contentFocusNode = FocusNode();
 
   late TabController _tabController;
 
@@ -75,7 +77,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     _contentController = TextEditingController(
       text: s != null
           ? SongLanguageHelper.stripLanguageDirective(s.content)
-          : _getInitialTemplate(),
+          : '',
     );
 
     if (s != null) {
@@ -92,20 +94,6 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     });
   }
 
-  String _getInitialTemplate() {
-    return '''[Verse 1]
-[C]Your love is amazing, [G]steady and strong
-[Am]Holding my life when the [F]journey is long
-
-[Chorus]
-[F]Great is Your [C]faithfulness, [G]Lord unto [Am]me
-[F]Your grace and Your [C]mercy are [G]all that I [C]see
-
-[Bridge]
-[Am]I will praise You in the [F]morning
-[C]I will praise You through the [G]night''';
-  }
-
   @override
   void dispose() {
     _titleController.dispose();
@@ -113,27 +101,71 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     _bpmController.dispose();
     _ccliController.dispose();
     _contentController.dispose();
+    _contentFocusNode.dispose();
     _tabController.dispose();
     super.dispose();
   }
 
-  void _insertTokenAtCursor(String token) {
+  void _insertTokenAtCursor(String rawToken) {
     final text = _contentController.text;
     final selection = _contentController.selection;
+    final hasSelection = selection.isValid && selection.start >= 0;
+    final start = hasSelection ? selection.start : text.length;
+    final end = hasSelection ? selection.end : text.length;
 
-    if (!selection.isValid || selection.start < 0) {
-      _contentController.text = '$text$token';
-      _contentController.selection = TextSelection.collapsed(
-        offset: _contentController.text.length,
-      );
+    var token = rawToken;
+    // Avoid prepending an extra blank line when inserting a section tag at
+    // the start of the editor or on an already empty line.
+    if (token.startsWith('\n') && (start == 0 || text[start - 1] == '\n')) {
+      token = token.substring(1);
+    }
+
+    final newText = text.replaceRange(start, end, token);
+    _contentController.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: start + token.length),
+    );
+    _contentFocusNode.requestFocus();
+  }
+
+  void _showChordsDetectedSnackBar() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Detected & formatted pasted chords and lyrics!',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+        ),
+        backgroundColor: const Color(0xFF10B981),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = data?.text ?? '';
+    if (raw.trim().isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Clipboard is empty'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
       return;
     }
 
-    final newText = text.replaceRange(selection.start, selection.end, token);
-    _contentController.text = newText;
-    _contentController.selection = TextSelection.collapsed(
-      offset: selection.start + token.length,
-    );
+    final converted = ChordTransposer.convertPastedToChordPro(raw);
+    _insertTokenAtCursor(converted);
+
+    if (converted != raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n')) {
+      _showChordsDetectedSnackBar();
+    }
   }
 
   Future<void> _saveSong() async {
@@ -481,7 +513,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                   _buildCoverPhotoCard(isDark),
                   const SizedBox(height: 20),
 
-                  // 3. ChordPro Lyrics & Chords Header with Font Size Zoom Controls
+                  // 3. ChordPro Lyrics & Chords Header with Paste & Font Zoom Controls
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -492,6 +524,43 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
                             color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                          ),
+                        ),
+                      ),
+                      // Quick Paste & Auto-Format Chords Button
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: InkWell(
+                          onTap: _pasteFromClipboard,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppTheme.primaryColor.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.content_paste_rounded,
+                                  size: 13,
+                                  color: AppTheme.primaryColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Paste',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.primaryColor,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -562,18 +631,26 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        '✌️ Pinch with 2 fingers to zoom font',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          color: (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)).withValues(alpha: 0.5),
+                      Flexible(
+                        child: Text(
+                          '✌️ Pinch with 2 fingers to zoom font',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            color: (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)).withValues(alpha: 0.5),
+                          ),
                         ),
                       ),
-                      Text(
-                        'Tap chips to insert [Chords]',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          color: (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)).withValues(alpha: 0.5),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Tap chips to insert [Chords]',
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            color: (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)).withValues(alpha: 0.5),
+                          ),
                         ),
                       ),
                     ],
@@ -597,7 +674,13 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                     },
                     child: TextFormField(
                       controller: _contentController,
+                      focusNode: _contentFocusNode,
                       maxLines: 18,
+                      inputFormatters: [
+                        _ChordPasteAutoConvertFormatter(
+                          onAutoConverted: _showChordsDetectedSnackBar,
+                        ),
+                      ],
                       style: TextStyle(
                         fontFamily: 'RobotoMono',
                         fontSize: _editorFontSize,
@@ -605,7 +688,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                         color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
                       ),
                       decoration: InputDecoration(
-                        hintText: '[Verse 1]\n[C]Amazing [G]grace how [Am]sweet the [F]sound...',
+                        hintText: '[Verse 1]\n[C]Amazing [G]grace how [Am]sweet the [F]sound...\n\nOr paste lyrics with chords above — auto-detected!',
                         hintStyle: AppTheme.placeholderHintStyle(
                           context,
                           fontSize: _editorFontSize,
@@ -1056,11 +1139,77 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                 originalKey: _selectedKey,
                 transposeOffset: _previewTransposeOffset,
                 fontSize: _editorFontSize,
+                autoGenerateChords: false,
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Automatically detects and converts pasted chords-over-lyrics charts or
+/// parenthesized chords into ChordPro `[Chord]` markup on multi-character paste.
+class _ChordPasteAutoConvertFormatter extends TextInputFormatter {
+  final VoidCallback? onAutoConverted;
+
+  _ChordPasteAutoConvertFormatter({this.onAutoConverted});
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final oldText = oldValue.text;
+    final newText = newValue.text;
+    if (newText == oldText || newText.length - oldText.length <= 1) {
+      return newValue;
+    }
+
+    final minLen = oldText.length < newText.length ? oldText.length : newText.length;
+    var prefixLen = 0;
+    while (prefixLen < minLen && oldText[prefixLen] == newText[prefixLen]) {
+      prefixLen++;
+    }
+
+    var suffixLen = 0;
+    while (prefixLen + suffixLen < minLen &&
+        oldText[oldText.length - 1 - suffixLen] ==
+            newText[newText.length - 1 - suffixLen]) {
+      suffixLen++;
+    }
+
+    final inserted = newText.substring(prefixLen, newText.length - suffixLen);
+    if (inserted.length <= 1) {
+      return newValue;
+    }
+
+    final normalizedInserted = inserted
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .replaceAll('\t', '    ');
+
+    if (!normalizedInserted.contains('\n') &&
+        !ChordTransposer.hasInlineOrOverLyricChords(normalizedInserted)) {
+      return newValue;
+    }
+
+    final converted = ChordTransposer.convertPastedToChordPro(inserted);
+    if (converted == normalizedInserted) {
+      return newValue;
+    }
+
+    final updatedText =
+        '${newText.substring(0, prefixLen)}$converted${newText.substring(newText.length - suffixLen)}';
+
+    if (onAutoConverted != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onAutoConverted!());
+    }
+
+    return TextEditingValue(
+      text: updatedText,
+      selection: TextSelection.collapsed(offset: prefixLen + converted.length),
     );
   }
 }

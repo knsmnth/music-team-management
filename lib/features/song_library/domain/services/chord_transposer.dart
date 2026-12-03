@@ -22,7 +22,9 @@ class ChordProLine {
     this.isHeader = false,
   });
 
-  bool get isEmpty => segments.isEmpty || (segments.length == 1 && !segments.first.hasChord && segments.first.text.trim().isEmpty);
+  bool get isEmpty =>
+      segments.isEmpty ||
+      (segments.length == 1 && !segments.first.hasChord && segments.first.text.trim().isEmpty);
 }
 
 class ChordTransposer {
@@ -49,14 +51,106 @@ class ChordTransposer {
     'B': 11, 'CB': 11, 'Cb': 11,
   };
 
-  /// Check if the content has any valid chord brackets
+  static final RegExp _sectionKeywordPattern = RegExp(
+    r'^(Verse(?:\s*\d+)?|Pre-?Chorus(?:\s*\d+)?|Chorus(?:\s*\d+)?|Bridge(?:\s*\d+)?|Intro(?:\s*\d+)?|Outro(?:\s*\d+)?|Tag(?:\s*\d+)?|Interlude(?:\s*\d+)?|Instrumental|Turnaround|Ending|Vamp|Refrain|V\d+|C\d+|B\d+)$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _bracketSectionHeaderRegex = RegExp(
+    r'^\[(Verse(?:\s*\d+)?|Pre-?Chorus(?:\s*\d+)?|Chorus(?:\s*\d+)?|Bridge(?:\s*\d+)?|Intro(?:\s*\d+)?|Outro(?:\s*\d+)?|Tag(?:\s*\d+)?|Interlude(?:\s*\d+)?|Instrumental|Turnaround|Ending|Vamp|Refrain|V\d+|C\d+|B\d+)\]$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _plainSectionHeaderRegex = RegExp(
+    r'^(Verse(?:\s*\d+)?|Pre-?Chorus(?:\s*\d+)?|Chorus(?:\s*\d+)?|Bridge(?:\s*\d+)?|Intro(?:\s*\d+)?|Outro(?:\s*\d+)?|Tag(?:\s*\d+)?|Interlude(?:\s*\d+)?|Instrumental|Turnaround|Ending|Vamp|Refrain)\s*[:\-]?$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _sectionPrefixWithChordsRegex = RegExp(
+    r'^(Verse(?:\s*\d+)?|Pre-?Chorus(?:\s*\d+)?|Chorus(?:\s*\d+)?|Bridge(?:\s*\d+)?|Intro(?:\s*\d+)?|Outro(?:\s*\d+)?|Tag(?:\s*\d+)?|Interlude(?:\s*\d+)?|Instrumental|Turnaround|Ending|Vamp|Refrain)\s*:\s+(.+)$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _chordTokenRegex = RegExp(
+    r'^[A-G](?:#|b|♯|♭)?'
+    r'(?:(?:maj|min|m|M|aug|dim|sus|add|alt|dom)?\d*'
+    r'(?:maj|min|m|M|aug|dim|sus|add|alt|dom|\+|°|ø)?\d*'
+    r'(?:(?:#|b|♯|♭)?(?:5|6|7|9|11|13))?'
+    r'(?:\([^)]+\))?)'
+    r'(?:/[A-G](?:#|b|♯|♭)?)?$',
+  );
+
+  static final RegExp _chordLineFillerRegex = RegExp(
+    r'^(?:\|+|/+|-+|–+|—+|\*+|~+|\(?(?:x\d+|\d+x)\)?|N\.?C\.?)$',
+    caseSensitive: false,
+  );
+
+  /// Validates whether [rawToken] is a musical chord name (e.g. `G`, `D/F#`, `F#m7`, `Bbsus4`).
+  ///
+  /// Uses case-sensitive root note matching (`[A-G]`) so lowercase lyric words
+  /// like `am`, `a`, or `in` are never misidentified as chords.
+  static bool isValidChordToken(String rawToken) {
+    final cleaned = rawToken.trim().replaceAll(RegExp(r'^[\[\(]+|[\]\),.;:]+$'), '');
+    if (cleaned.isEmpty) return false;
+    return _chordTokenRegex.hasMatch(cleaned);
+  }
+
+  /// Returns `true` when [line] consists solely of musical chords (and optional
+  /// bar separators like `|`, `/`, `-`, `(2x)`).
+  static bool isChordLine(String line, {bool allowAmbiguousSingleA = false}) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) return false;
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) return false;
+    if (_bracketSectionHeaderRegex.hasMatch(trimmed) ||
+        _plainSectionHeaderRegex.hasMatch(trimmed)) {
+      return false;
+    }
+    if (RegExp(r'\[([A-Ga-g][#b]?[^\]]*)\]').hasMatch(trimmed)) {
+      return false;
+    }
+
+    // Split on whitespace and bar characters while keeping bar tokens separate.
+    final rawTokens = trimmed
+        .replaceAll('|', ' | ')
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+
+    if (rawTokens.isEmpty) return false;
+
+    final chordTokens = <String>[];
+    for (final token in rawTokens) {
+      if (_chordLineFillerRegex.hasMatch(token)) {
+        continue;
+      }
+      if (!isValidChordToken(token)) {
+        return false;
+      }
+      chordTokens.add(token);
+    }
+
+    if (chordTokens.isEmpty) return false;
+
+    // Avoid treating a standalone English article "A" as a chord line unless
+    // accompanied by spacing/bar lines or broader chord-chart context.
+    if (!allowAmbiguousSingleA &&
+        chordTokens.length == 1 &&
+        chordTokens.first == 'A' &&
+        !trimmed.contains('|') &&
+        line == trimmed) {
+      return false;
+    }
+
+    return true;
+  }
+
+  /// Check if the content has any valid `[Chord]` brackets.
   static bool hasChords(String content) {
     final regex = RegExp(r'\[([A-Ga-g][#b]?[^\]]*)\]');
     final lines = content.split('\n');
     for (final line in lines) {
       final trimmed = line.trim();
-      if (trimmed.startsWith('{') ||
-          RegExp(r'^\[(Verse|Chorus|Bridge|Intro|Outro|Tag|Pre-Chorus)', caseSensitive: false).hasMatch(trimmed)) {
+      if (trimmed.startsWith('{') || _bracketSectionHeaderRegex.hasMatch(trimmed)) {
         continue;
       }
       if (regex.hasMatch(trimmed)) return true;
@@ -64,7 +158,231 @@ class ChordTransposer {
     return false;
   }
 
-  /// Automatically generates ChordPro markup with harmonic chord progressions for raw lyrics
+  /// Returns `true` if [content] contains ChordPro `[Chord]` brackets,
+  /// chords-over-lyrics lines, or parenthesized inline chords like `(G)Amazing`.
+  static bool hasInlineOrOverLyricChords(String content) {
+    if (hasChords(content)) return true;
+
+    final normalized = content.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final lines = normalized.split('\n');
+
+    for (final line in lines) {
+      if (isChordLine(line)) return true;
+      final prefixMatch = _sectionPrefixWithChordsRegex.firstMatch(line.trim());
+      if (prefixMatch != null && isChordLine(prefixMatch.group(2)!)) {
+        return true;
+      }
+      if (_hasParenthesizedChord(line)) return true;
+    }
+
+    return false;
+  }
+
+  static bool _hasParenthesizedChord(String line) {
+    final parenRegex = RegExp(r'\(([^)\s]+)\)');
+    for (final match in parenRegex.allMatches(line)) {
+      final candidate = match.group(1) ?? '';
+      if (candidate != 'A' && isValidChordToken(candidate)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Detects pasted chords-over-lyrics charts, parenthesized inline chords, and
+  /// unbracketed section headers, converting them cleanly to ChordPro markup.
+  ///
+  /// Plain lyrics without chords and already-valid ChordPro markup are preserved.
+  static String convertPastedToChordPro(String rawText) {
+    if (rawText.isEmpty) return rawText;
+
+    final normalized = rawText
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .replaceAll('\t', '    ');
+
+    final lines = normalized.split('\n');
+    final hasChartContext = hasChords(normalized) ||
+        lines.any((l) => isChordLine(l)) ||
+        lines.any((l) => _hasParenthesizedChord(l)) ||
+        lines.any((l) {
+          final m = _sectionPrefixWithChordsRegex.firstMatch(l.trim());
+          return m != null && isChordLine(m.group(2)!);
+        });
+
+    final out = <String>[];
+
+    for (var i = 0; i < lines.length; i++) {
+      final rawLine = lines[i];
+      final trimmed = rawLine.trim();
+
+      if (trimmed.isEmpty) {
+        out.add('');
+        continue;
+      }
+
+      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        out.add(trimmed);
+        continue;
+      }
+
+      if (_bracketSectionHeaderRegex.hasMatch(trimmed)) {
+        out.add(trimmed);
+        continue;
+      }
+
+      // Section header prefix + chords on same line (e.g. "Intro: C  G  Am  F")
+      final prefixMatch = _sectionPrefixWithChordsRegex.firstMatch(trimmed);
+      if (prefixMatch != null &&
+          isChordLine(prefixMatch.group(2)!, allowAmbiguousSingleA: hasChartContext)) {
+        final headerLabel = _formatSectionHeader(prefixMatch.group(1)!);
+        out.add('[$headerLabel]');
+        out.add(_formatStandaloneChordLine(prefixMatch.group(2)!));
+        continue;
+      }
+
+      // Plain section header (e.g. "Verse 1:", "CHORUS", "Bridge:")
+      final plainHeaderMatch = _plainSectionHeaderRegex.firstMatch(trimmed);
+      if (plainHeaderMatch != null && hasChartContext) {
+        final headerLabel = _formatSectionHeader(plainHeaderMatch.group(1)!);
+        out.add('[$headerLabel]');
+        continue;
+      }
+
+      // Line already uses [Chord] inline syntax
+      if (RegExp(r'\[([A-Ga-g][#b]?[^\]]*)\]').hasMatch(trimmed)) {
+        out.add(rawLine);
+        continue;
+      }
+
+      // Chords-over-lyrics or standalone chord line
+      if (isChordLine(rawLine, allowAmbiguousSingleA: hasChartContext)) {
+        final nextLine = (i + 1 < lines.length) ? lines[i + 1] : null;
+        if (nextLine != null && _isMergeableLyricLine(nextLine, hasChartContext)) {
+          out.add(_mergeChordAndLyricLines(rawLine, nextLine));
+          i++; // Consumed the paired lyric line
+        } else {
+          out.add(_formatStandaloneChordLine(rawLine));
+        }
+        continue;
+      }
+
+      // Normal lyric line: convert any parenthesized chords like (G)Amazing
+      out.add(_convertParenthesizedChords(rawLine));
+    }
+
+    return out.join('\n');
+  }
+
+  static bool _isMergeableLyricLine(String line, bool hasChartContext) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) return false;
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) return false;
+    if (_bracketSectionHeaderRegex.hasMatch(trimmed)) return false;
+    if (_plainSectionHeaderRegex.hasMatch(trimmed)) return false;
+    if (RegExp(r'\[([A-Ga-g][#b]?[^\]]*)\]').hasMatch(trimmed)) return false;
+    if (isChordLine(line, allowAmbiguousSingleA: hasChartContext)) return false;
+    return true;
+  }
+
+  static String _formatSectionHeader(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return trimmed
+        .split(RegExp(r'\s+'))
+        .map((word) => word.isEmpty
+            ? word
+            : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
+  static String _formatStandaloneChordLine(String chordLine) {
+    final tokens = chordLine
+        .trim()
+        .replaceAll('|', ' | ')
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+
+    final formatted = <String>[];
+    for (final token in tokens) {
+      if (isValidChordToken(token)) {
+        final cleaned = token.replaceAll(RegExp(r'^[\[\(]+|[\]\),.;:]+$'), '');
+        formatted.add('[$cleaned]');
+      } else {
+        formatted.add(token);
+      }
+    }
+    return formatted.join('   ');
+  }
+
+  static String _mergeChordAndLyricLines(String chordLine, String lyricLine) {
+    final tokenMatches = RegExp(r'\S+').allMatches(chordLine);
+    final chordPositions = <({int column, String chord})>[];
+
+    for (final match in tokenMatches) {
+      final token = match.group(0)!;
+      if (_chordLineFillerRegex.hasMatch(token) || !isValidChordToken(token)) {
+        continue;
+      }
+      final cleaned = token.replaceAll(RegExp(r'^[\[\(]+|[\]\),.;:]+$'), '');
+      chordPositions.add((column: match.start, chord: cleaned));
+    }
+
+    if (chordPositions.isEmpty) return lyricLine;
+
+    final buffer = StringBuffer();
+    var cursor = 0;
+
+    for (final item in chordPositions) {
+      var targetCol = item.column;
+
+      if (targetCol < lyricLine.length) {
+        // If chord column landed on the space immediately before a word, snap to
+        // the start of that word so `[G]steady` renders cleanly over `steady`.
+        if (lyricLine[targetCol] == ' ' &&
+            targetCol + 1 < lyricLine.length &&
+            lyricLine[targetCol + 1] != ' ') {
+          targetCol++;
+        }
+
+        if (targetCol > cursor) {
+          buffer.write(lyricLine.substring(cursor, targetCol));
+          cursor = targetCol;
+        } else if (cursor > targetCol && buffer.isNotEmpty) {
+          buffer.write(' ');
+        }
+        buffer.write('[${item.chord}]');
+      } else {
+        if (cursor < lyricLine.length) {
+          buffer.write(lyricLine.substring(cursor));
+          cursor = lyricLine.length;
+        }
+        if (buffer.isNotEmpty && !buffer.toString().endsWith(' ')) {
+          buffer.write(' ');
+        }
+        buffer.write('[${item.chord}]');
+      }
+    }
+
+    if (cursor < lyricLine.length) {
+      buffer.write(lyricLine.substring(cursor));
+    }
+
+    return buffer.toString();
+  }
+
+  static String _convertParenthesizedChords(String line) {
+    return line.replaceAllMapped(RegExp(r'\(([^)\s]+)\)'), (match) {
+      final inner = match.group(1) ?? '';
+      if (inner != 'A' && isValidChordToken(inner)) {
+        return '[$inner]';
+      }
+      return match.group(0)!;
+    });
+  }
+
+  /// Automatically generates ChordPro markup with harmonic chord progressions for raw lyrics.
   static String autoGenerateChordPro(String rawText, {String defaultKey = 'C'}) {
     final key = defaultKey.trim().isEmpty ? 'C' : defaultKey.trim();
     final cleanKey = key.replaceAll(RegExp(r'\s+(Maj|Major|m|min)$', caseSensitive: false), '');
@@ -90,27 +408,23 @@ class ChordTransposer {
         continue;
       }
 
-      // Check if already a directive
       if (line.startsWith('{') && line.endsWith('}')) {
         buffer.writeln(line);
         continue;
       }
 
-      // Check if section header
-      if (RegExp(r'^\[(Verse|Chorus|Bridge|Intro|Outro|Tag|Pre-Chorus)', caseSensitive: false).hasMatch(line)) {
+      if (_bracketSectionHeaderRegex.hasMatch(line)) {
         isChorusSection = line.toLowerCase().contains('chorus');
         buffer.writeln(line);
         lyricLineIndex = 0;
         continue;
       }
 
-      // If line already contains chords
       if (RegExp(r'\[([A-Ga-g][#b]?[^\]]*)\]').hasMatch(line)) {
         buffer.writeln(line);
         continue;
       }
 
-      // Automatically embed chords based on harmonic progression
       final words = line.split(RegExp(r'\s+'));
       if (words.isEmpty) {
         buffer.writeln(line);
@@ -167,11 +481,10 @@ class ChordTransposer {
     return buffer.toString();
   }
 
-  /// Transpose a single chord name (e.g. 'G', 'D/F#', 'F#m7', 'Bbsus4') by [semitones]
+  /// Transpose a single chord name (e.g. 'G', 'D/F#', 'F#m7', 'Bbsus4') by [semitones].
   static String transposeChord(String chord, int semitones) {
     if (semitones == 0 || chord.trim().isEmpty) return chord;
 
-    // Handle slash chords like D/F# or G/B
     if (chord.contains('/')) {
       final parts = chord.split('/');
       if (parts.length == 2) {
@@ -199,8 +512,8 @@ class ChordTransposer {
 
     final preferFlats = !chord.contains('#') &&
         (chord.contains('b') ||
-            normalizedIndex == 10 || // Bb
-            normalizedIndex == 3 || // Eb
+            normalizedIndex == 10 ||
+            normalizedIndex == 3 ||
             chord.contains('Eb') ||
             chord.contains('Bb') ||
             chord.contains('Ab') ||
@@ -215,7 +528,7 @@ class ChordTransposer {
     return '$transposedRoot$suffix';
   }
 
-  /// Transpose a complete key name (e.g. 'C', 'G', 'F#m', 'Eb') by [semitones]
+  /// Transpose a complete key name (e.g. 'C', 'G', 'F#m', 'Eb') by [semitones].
   static String transposeKey(String key, int semitones) {
     if (semitones == 0 || key.trim().isEmpty) return key;
 
@@ -237,15 +550,14 @@ class ChordTransposer {
     return transposedRoot;
   }
 
-  /// Transpose an entire ChordPro content string by [semitones]
+  /// Transpose an entire ChordPro content string by [semitones].
   static String transposeContent(String chordProContent, int semitones) {
     if (semitones == 0) return chordProContent;
 
     final chordRegex = RegExp(r'\[([^\]]+)\]');
     return chordProContent.replaceAllMapped(chordRegex, (match) {
       final chord = match.group(1)!;
-      // Do not transpose section headers like [Chorus] or [Verse 1]
-      if (RegExp(r'^(Verse|Chorus|Bridge|Intro|Outro|Tag|Pre-Chorus)', caseSensitive: false).hasMatch(chord)) {
+      if (_sectionKeywordPattern.hasMatch(chord.trim())) {
         return '[$chord]';
       }
       final transposed = transposeChord(chord, semitones);
@@ -253,7 +565,7 @@ class ChordTransposer {
     });
   }
 
-  /// Parse ChordPro text into structured lines and segments for rendering
+  /// Parse ChordPro text into structured lines and segments for rendering.
   static List<ChordProLine> parseChordPro(String content) {
     final lines = content.split('\n');
     final result = <ChordProLine>[];
@@ -261,7 +573,6 @@ class ChordTransposer {
     for (final rawLine in lines) {
       final trimmed = rawLine.trim();
 
-      // Check for ChordPro directive: {directive: value} or {directive}
       if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
         final inner = trimmed.substring(1, trimmed.length - 1).trim();
         final colonIdx = inner.indexOf(':');
@@ -285,8 +596,7 @@ class ChordTransposer {
         continue;
       }
 
-      // Check for section headers like [Chorus], [Verse 1], [Bridge]
-      final headerMatch = RegExp(r'^\[(Verse \d+|Chorus|Bridge|Intro|Outro|Pre-Chorus|Tag|Interlude|V\d+|C\d+|B\d+)\]$', caseSensitive: false).firstMatch(trimmed);
+      final headerMatch = _bracketSectionHeaderRegex.firstMatch(trimmed);
       if (headerMatch != null) {
         result.add(ChordProLine(
           segments: [ChordSegment(text: headerMatch.group(1)!)],
@@ -298,18 +608,15 @@ class ChordTransposer {
         continue;
       }
 
-      // Parse standard lyric line with inline [Chord] tags
       final segments = <ChordSegment>[];
       final regex = RegExp(r'\[([^\]]+)\]([^\[]*)');
       int lastIndex = 0;
 
-      // Leading text before the first chord
       final firstBracket = rawLine.indexOf('[');
       if (firstBracket > 0) {
         segments.add(ChordSegment(text: rawLine.substring(0, firstBracket)));
         lastIndex = firstBracket;
       } else if (firstBracket == -1) {
-        // Line has no chords at all
         segments.add(ChordSegment(text: rawLine));
         result.add(ChordProLine(segments: segments));
         continue;

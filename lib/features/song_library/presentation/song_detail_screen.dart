@@ -240,6 +240,7 @@ class SongDetailScreen extends ConsumerWidget {
                               originalKey: song.originalKey,
                               transposeOffset: transposeOffset,
                               fontSize: 15,
+                              autoGenerateChords: !song.isLocal,
                             ),
                           ),
                         ],
