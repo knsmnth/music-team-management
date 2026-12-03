@@ -15,8 +15,8 @@ Connect `knsmnth/music-team-management` to any of the following (SPA routing and
   - Build command: `flutter build web --release`
   - Output directory: `build/web`
 - **Vercel**
-  - Uses `vercel.json` (`outputDirectory: "build/web"`)
-  - Build command: `flutter build web --release` (or build in CI / install Flutter in build step)
+  - Uses `vercel.json` and `scripts/vercel_build.sh` to install the Flutter SDK automatically, run `flutter build web --release`, and serve `build/web`.
+  - Leave Vercel's **Root Directory** as `.` and let **Build & Output Settings** use the `vercel.json` overrides (or set Build Command to `bash scripts/vercel_build.sh` and Output Directory to `build/web`).
 - **Netlify**
   - Uses `netlify.toml` (`publish = "build/web"`)
 
