@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
-  "buildNumber": 2,
-  "apkFileName": "bansay-v1.0.1+2.apk",
+  "version": "1.0.2",
+  "buildNumber": 3,
+  "apkFileName": "bansay-v1.0.2+3.apk",
   "apkFileId": "",
   "apkDownloadUrl": "",
-  "releaseNotes": "- Added Google Drive auto-update support\n- Startup performance and Supabase sync improvements\n- Song artwork, language tagging, and UI refinements",
+  "releaseNotes": "- Fixed ChordPro preview so inserting chords keeps lyrics on the same line with chords stacked above\n- Auto-detect and convert pasted lyrics with chords directly into ChordPro\n- Added quick Paste button and clean plain-lyrics preview for custom songs",
   "forceUpdate": false
 }
