@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:worship_management/core/utils/avatar_image_helper.dart';
 import 'package:worship_management/features/profile/domain/entities/user_profile.dart';
 import 'package:worship_management/features/profile/data/models/user_profile_model.dart';
-import 'package:worship_management/features/profile/presentation/pages/profile_page.dart';
 
 void main() {
   group('Profile Photo Database Sync & Avatar Provider Tests', () {

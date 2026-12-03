@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -70,7 +70,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     imageQuality: 75,
                   );
                   if (image != null) {
-                    _openCropZoomAdjustModal(user, File(image.path));
+                    final bytes = await image.readAsBytes();
+                    if (!mounted) return;
+                    _openCropZoomAdjustModal(user, bytes);
                   }
                 },
               ),
@@ -91,7 +93,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
   }
 
-  void _openCropZoomAdjustModal(UserProfile user, File imageFile) {
+  void _openCropZoomAdjustModal(UserProfile user, Uint8List imageBytes) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final TransformationController transformController = TransformationController();
     double zoomScale = 1.0;
@@ -127,7 +129,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                             zoomScale = transformController.value.getMaxScaleOnAxis();
                           });
                         },
-                        child: Image.file(imageFile, fit: BoxFit.cover),
+                        child: Image.memory(imageBytes, fit: BoxFit.cover),
                       ),
                     ),
                   ),
@@ -158,12 +160,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
                 ElevatedButton.icon(
                   onPressed: () async {
-                    String finalUrl = imageFile.path;
-                    try {
-                      final bytes = await imageFile.readAsBytes();
-                      final base64String = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-                      finalUrl = base64String;
-                    } catch (_) {}
+                    final finalUrl = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
 
                     final updated = user.copyWith(profileImageUrl: finalUrl);
                     ref.read(authProvider.notifier).updateActiveProfile(updated);
