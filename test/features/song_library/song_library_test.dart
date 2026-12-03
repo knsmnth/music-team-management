@@ -6,7 +6,6 @@ import 'package:worship_management/core/utils/uuid_helper.dart';
 import 'package:worship_management/features/song_library/data/datasources/local_song_data_source.dart';
 import 'package:worship_management/features/song_library/data/datasources/music_metadata_remote_data_source.dart';
 import 'package:worship_management/features/song_library/data/datasources/supabase_song_data_source.dart';
-import 'package:worship_management/features/song_library/data/models/song_collection.dart';
 import 'package:worship_management/features/song_library/data/models/song_model.dart';
 import 'package:worship_management/features/song_library/data/repositories/song_repository_impl.dart';
 import 'package:worship_management/features/song_library/domain/entities/song.dart';
@@ -18,18 +17,17 @@ import 'package:worship_management/features/song_library/presentation/widgets/ch
 import 'package:worship_management/features/song_library/presentation/widgets/song_cover_image.dart';
 
 class _InMemoryLocalSongDataSource implements LocalSongDataSource {
-  final List<SongCollection> items = [];
-  int nextIsarId = 100;
+  final List<Song> items = [];
 
   @override
-  Future<void> addSong(SongCollection song) async {
-    final idx = items.indexWhere((s) => s.isarId == song.isarId && song.isarId > 0);
+  Future<void> addSong(Song song) async {
+    final normalizedTitle = song.title.toLowerCase().trim();
+    final idx = items.indexWhere(
+      (s) => s.id == song.id || s.title.toLowerCase().trim() == normalizedTitle,
+    );
     if (idx >= 0) {
       items[idx] = song;
     } else {
-      if (song.isarId <= 0) {
-        song.isarId = nextIsarId++;
-      }
       items.add(song);
     }
   }
@@ -41,11 +39,11 @@ class _InMemoryLocalSongDataSource implements LocalSongDataSource {
   Future<void> deleteSongByTitleAndArtist(String title, String artist) async {}
 
   @override
-  Future<List<SongCollection>> getAllSongs() async => List<SongCollection>.from(items);
+  Future<List<Song>> getAllSongs() async => List<Song>.from(items);
 
   @override
-  Future<List<SongCollection>> searchSongs(String query, String category) async =>
-      List<SongCollection>.from(items);
+  Future<List<Song>> searchSongs(String query, String category) async =>
+      List<Song>.from(items);
 
   @override
   Future<void> seedDummyData() async {}
@@ -191,15 +189,13 @@ void main() {
     test('SongRepositoryImpl backfills missing thumbnailUrl in getAllSongs and addSongToLibrary', () async {
       final local = _InMemoryLocalSongDataSource();
       local.items.add(
-        SongCollection.fromDomain(
-          const Song(
-            id: 'local_1',
-            title: 'Walay Rason',
-            artist: 'Victory Band',
-            genre: 'Worship',
-            content: '[C]Walay rason',
-          ),
-        )..isarId = 1,
+        const Song(
+          id: 'local_1',
+          title: 'Walay Rason',
+          artist: 'Victory Band',
+          genre: 'Worship',
+          content: '[C]Walay rason',
+        ),
       );
 
       final supabase = _StubSupabaseSongDataSource();
@@ -276,42 +272,36 @@ void main() {
       final local = _InMemoryLocalSongDataSource();
       // Starter dummy song (should NOT be auto-uploaded)
       local.items.add(
-        SongCollection.fromDomain(
-          Song(
-            id: 'song_001',
-            title: 'Way Maker',
-            artist: 'Sinach',
-            content: '[E]Way Maker',
-            updatedAt: DateTime(2026, 12, 1),
-          ),
-        )..isarId = 1,
+        Song(
+          id: 'song_001',
+          title: 'Way Maker',
+          artist: 'Sinach',
+          content: '[E]Way Maker',
+          updatedAt: DateTime(2026, 12, 1),
+        ),
       );
       // Offline-created custom song (should be retried when online)
       local.items.add(
-        SongCollection.fromDomain(
-          Song(
-            id: 'custom_999',
-            title: 'Offline Song',
-            artist: 'Local Team',
-            genre: 'Worship',
-            content: '[G]Offline lyrics',
-            updatedAt: DateTime(2026, 12, 1),
-          ),
-        )..isarId = 2,
+        Song(
+          id: 'custom_999',
+          title: 'Offline Song',
+          artist: 'Local Team',
+          genre: 'Worship',
+          content: '[G]Offline lyrics',
+          updatedAt: DateTime(2026, 12, 1),
+        ),
       );
       // Locally cached remote song with older timestamp
       const remoteUuid = '77777777-7777-4777-a777-777777777777';
       local.items.add(
-        SongCollection.fromDomain(
-          Song(
-            id: remoteUuid,
-            title: 'Shared Song',
-            artist: 'Church Band',
-            genre: 'Praise',
-            content: '[C]Old lyrics',
-            updatedAt: DateTime(2026, 12, 1, 8, 0),
-          ),
-        )..isarId = 3,
+        Song(
+          id: remoteUuid,
+          title: 'Shared Song',
+          artist: 'Church Band',
+          genre: 'Praise',
+          content: '[C]Old lyrics',
+          updatedAt: DateTime(2026, 12, 1, 8, 0),
+        ),
       );
 
       final supabase = _StubSupabaseSongDataSource();

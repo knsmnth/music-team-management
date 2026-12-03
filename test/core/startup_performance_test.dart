@@ -12,14 +12,14 @@ import 'package:worship_management/features/song_library/data/datasources/local_
 import 'package:worship_management/features/song_library/data/datasources/music_metadata_remote_data_source.dart';
 import 'package:worship_management/features/song_library/data/datasources/supabase_song_data_source.dart';
 import 'package:worship_management/features/song_library/data/dummy_song_data.dart';
-import 'package:worship_management/features/song_library/data/models/song_collection.dart';
 import 'package:worship_management/features/song_library/data/models/song_model.dart';
 import 'package:worship_management/features/song_library/data/repositories/song_repository_impl.dart';
+import 'package:worship_management/features/song_library/domain/entities/song.dart';
 
 class _FakeLocalSongDataSource implements LocalSongDataSource {
   int seedCalls = 0;
-  final List<SongCollection> songs = [
-    SongCollection.fromDomain(DummySongData.songList.first),
+  final List<Song> songs = [
+    DummySongData.songList.first,
   ];
 
   @override
@@ -28,10 +28,10 @@ class _FakeLocalSongDataSource implements LocalSongDataSource {
   }
 
   @override
-  Future<List<SongCollection>> getAllSongs() async => songs;
+  Future<List<Song>> getAllSongs() async => songs;
 
   @override
-  Future<void> addSong(SongCollection song) async {
+  Future<void> addSong(Song song) async {
     songs.add(song);
   }
 
@@ -42,7 +42,7 @@ class _FakeLocalSongDataSource implements LocalSongDataSource {
   Future<void> deleteSongByTitleAndArtist(String title, String artist) async {}
 
   @override
-  Future<List<SongCollection>> searchSongs(String query, String category) async => songs;
+  Future<List<Song>> searchSongs(String query, String category) async => songs;
 }
 
 class _FakeMusicMetadataRemoteDataSource implements MusicMetadataRemoteDataSource {

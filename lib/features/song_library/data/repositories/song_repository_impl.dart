@@ -7,7 +7,6 @@ import '../../domain/services/song_artwork_helper.dart';
 import '../datasources/local_song_data_source.dart';
 import '../datasources/music_metadata_remote_data_source.dart';
 import '../datasources/supabase_song_data_source.dart';
-import '../models/song_collection.dart';
 import '../models/song_model.dart';
 
 abstract class SongRepository {
@@ -37,20 +36,20 @@ class SongRepositoryImpl implements SongRepository {
     required this.supabaseDataSource,
   });
 
-  Future<List<Song>> _enrichLocalCollections(List<SongCollection> collections) async {
-    final songs = <Song>[];
-    for (final c in collections) {
-      final domain = c.toDomain().copyWith(isLocal: true);
+  Future<List<Song>> _enrichLocalSongs(List<Song> songs) async {
+    final enriched = <Song>[];
+    for (final s in songs) {
+      final domain = s.copyWith(isLocal: true);
       if (domain.thumbnailUrl == null || domain.thumbnailUrl!.trim().isEmpty) {
         final resolvedUrl = SongArtworkHelper.resolveCoverUrl(domain);
-        c.thumbnailUrl = resolvedUrl;
-        await localDataSource.addSong(c);
-        songs.add(domain.copyWith(thumbnailUrl: resolvedUrl));
+        final updated = domain.copyWith(thumbnailUrl: resolvedUrl);
+        await localDataSource.addSong(updated);
+        enriched.add(updated);
       } else {
-        songs.add(domain);
+        enriched.add(domain);
       }
     }
-    return songs;
+    return enriched;
   }
 
   static const Set<String> _starterDummyIds = {
@@ -60,27 +59,8 @@ class SongRepositoryImpl implements SongRepository {
     'song_004',
   };
 
-  void _applySongToCollection(SongCollection target, Song source) {
-    target
-      ..remoteId = source.id
-      ..title = source.title
-      ..artist = source.artist
-      ..originalKey = source.originalKey
-      ..bpm = source.bpm
-      ..timeSignature = source.timeSignature
-      ..genre = source.genre
-      ..content = source.content
-      ..transposeOffset = source.transposeOffset
-      ..ccliNumber = source.ccliNumber
-      ..youtubeUrl = source.youtubeUrl
-      ..pdfUrl = source.pdfUrl
-      ..thumbnailUrl = source.thumbnailUrl
-      ..createdAt = source.createdAt
-      ..updatedAt = source.updatedAt;
-  }
-
-  SongCollection? _findMatchingCollection(
-    List<SongCollection> collections,
+  Song? _findMatchingSong(
+    List<Song> songs,
     Song target, {
     String? secondaryId,
   }) {
@@ -89,17 +69,16 @@ class SongRepositoryImpl implements SongRepository {
         ? UuidHelper.deterministicUuid(target.id)
         : null;
 
-    for (final c in collections) {
-      if (c.remoteId == target.id ||
-          c.isarId.toString() == target.id ||
-          (secondaryId != null && c.remoteId == secondaryId) ||
-          (deterministicId != null && c.remoteId == deterministicId)) {
-        return c;
+    for (final s in songs) {
+      if (s.id == target.id ||
+          (secondaryId != null && s.id == secondaryId) ||
+          (deterministicId != null && s.id == deterministicId)) {
+        return s;
       }
     }
-    for (final c in collections) {
-      if (c.title.toLowerCase().trim() == normalizedTitle) {
-        return c;
+    for (final s in songs) {
+      if (s.title.toLowerCase().trim() == normalizedTitle) {
+        return s;
       }
     }
     return null;
@@ -107,9 +86,9 @@ class SongRepositoryImpl implements SongRepository {
 
   @override
   Future<List<Song>> getAllSongs() async {
-    // 1. Fetch from local Isar cache and backfill any missing cover artwork in place
-    final localCollections = await localDataSource.getAllSongs();
-    final localSongs = await _enrichLocalCollections(localCollections);
+    // 1. Fetch from local cache and backfill any missing cover artwork in place
+    final rawLocalSongs = await localDataSource.getAllSongs();
+    final localSongs = await _enrichLocalSongs(rawLocalSongs);
 
     // 2. Sync with Supabase (pull new/edited songs, and retry offline-created custom songs)
     try {
@@ -123,36 +102,31 @@ class SongRepositoryImpl implements SongRepository {
           isLocal: true,
           thumbnailUrl: resolvedThumb,
         );
-        final existing = _findMatchingCollection(localCollections, enrichedRemote);
+        final existing = _findMatchingSong(localSongs, enrichedRemote);
 
         if (existing == null) {
-          final newCollection = SongCollection.fromDomain(enrichedRemote);
-          await localDataSource.addSong(newCollection);
-          localCollections.add(newCollection);
+          await localDataSource.addSong(enrichedRemote);
           localSongs.add(enrichedRemote);
         } else {
-          final localUpdatedAt = existing.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-          final remoteIsNewer = enrichedRemote.updatedAt.isAfter(localUpdatedAt);
+          final remoteIsNewer = enrichedRemote.updatedAt.isAfter(existing.updatedAt);
           final needsRemoteIdUpdate =
               UuidHelper.isValidUuid(enrichedRemote.id) &&
-              existing.remoteId != enrichedRemote.id;
+              existing.id != enrichedRemote.id;
 
           if (remoteIsNewer || needsRemoteIdUpdate) {
-            final previousId = existing.remoteId;
-            if (remoteIsNewer) {
-              _applySongToCollection(existing, enrichedRemote);
-            } else {
-              existing.remoteId = enrichedRemote.id;
-            }
-            await localDataSource.addSong(existing);
+            final previousId = existing.id;
+            final updatedDomain = (remoteIsNewer
+                    ? enrichedRemote
+                    : existing.copyWith(id: enrichedRemote.id))
+                .copyWith(isLocal: true);
+
+            await localDataSource.addSong(updatedDomain);
             final idx = localSongs.indexWhere(
               (s) =>
                   s.id == previousId ||
-                  s.id == existing.isarId.toString() ||
                   s.title.toLowerCase().trim() ==
                       enrichedRemote.title.toLowerCase().trim(),
             );
-            final updatedDomain = existing.toDomain().copyWith(isLocal: true);
             if (idx >= 0) {
               localSongs[idx] = updatedDomain;
             }
@@ -165,23 +139,21 @@ class SongRepositoryImpl implements SongRepository {
       final remoteTitles =
           remoteSupabaseSongs.map((s) => s.title.toLowerCase().trim()).toSet();
 
-      for (final c in localCollections) {
-        final isCustomUnsynced = c.remoteId.startsWith('custom_') &&
-            !_starterDummyIds.contains(c.remoteId) &&
-            !remoteIds.contains(UuidHelper.deterministicUuid(c.remoteId)) &&
-            !remoteTitles.contains(c.title.toLowerCase().trim());
+      for (var i = 0; i < localSongs.length; i++) {
+        final s = localSongs[i];
+        final isCustomUnsynced = s.id.startsWith('custom_') &&
+            !_starterDummyIds.contains(s.id) &&
+            !remoteIds.contains(UuidHelper.deterministicUuid(s.id)) &&
+            !remoteTitles.contains(s.title.toLowerCase().trim());
 
         if (isCustomUnsynced) {
-          final domain = c.toDomain().copyWith(isLocal: true);
+          final domain = s.copyWith(isLocal: true);
           final savedRemote =
               await supabaseDataSource.saveSong(SongModel.fromEntity(domain));
           if (UuidHelper.isValidUuid(savedRemote.id)) {
-            c.remoteId = savedRemote.id;
-            await localDataSource.addSong(c);
-            final idx = localSongs.indexWhere((s) => s.id == domain.id);
-            if (idx >= 0) {
-              localSongs[idx] = c.toDomain().copyWith(isLocal: true);
-            }
+            final updated = domain.copyWith(id: savedRemote.id, isLocal: true);
+            await localDataSource.addSong(updated);
+            localSongs[i] = updated;
           }
         }
       }
@@ -198,9 +170,9 @@ class SongRepositoryImpl implements SongRepository {
     String category, {
     bool includeOnline = false,
   }) async {
-    // 1. Query local Isar and ensure every returned song has resolved cover artwork
-    final localCollections = await localDataSource.searchSongs(query, category);
-    final localSongs = await _enrichLocalCollections(localCollections);
+    // 1. Query local cache and ensure every returned song has resolved cover artwork
+    final rawLocalSongs = await localDataSource.searchSongs(query, category);
+    final localSongs = await _enrichLocalSongs(rawLocalSongs);
 
     // 2. Query online music APIs if requested or if local is empty and query is provided
     List<Song> onlineResults = [];
@@ -264,20 +236,8 @@ class SongRepositoryImpl implements SongRepository {
       debugPrint('[SongRepository] Remote saveSong error: $e');
     }
 
-    // 2. Persist in-place to local Isar database (avoiding duplicate rows when editing/syncing)
-    final existingCollections = await localDataSource.getAllSongs();
-    final existing = _findMatchingCollection(
-      existingCollections,
-      persistedSong,
-      secondaryId: localSong.id,
-    );
-    if (existing != null) {
-      _applySongToCollection(existing, persistedSong);
-      await localDataSource.addSong(existing);
-    } else {
-      await localDataSource.addSong(SongCollection.fromDomain(persistedSong));
-    }
-
+    // 2. Persist in-place to local cache
+    await localDataSource.addSong(persistedSong);
     return persistedSong;
   }
 
@@ -312,7 +272,7 @@ class SongRepositoryImpl implements SongRepository {
 
   @override
   Future<void> seedDummyData() async {
-    // Seed local Isar storage only so cold start never blocks on Supabase network calls.
+    // Seed local storage only so cold start never blocks on Supabase network calls.
     await localDataSource.seedDummyData();
   }
 }

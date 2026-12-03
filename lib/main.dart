@@ -1,12 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/supabase_config.dart';
-import 'core/database/isar_service.dart';
 import 'core/router/app_router.dart';
 import 'core/services/local_user_cache_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/domain/providers/auth_provider.dart';
+import 'features/song_library/data/datasources/local_song_data_source.dart';
+import 'features/song_library/data/datasources/web_local_song_data_source.dart';
 import 'features/song_library/data/repositories/song_repository_impl.dart';
 
 void main() async {
@@ -17,17 +19,19 @@ void main() async {
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
   );
-  final isarFuture = IsarService.init();
+  final localSongDataSourceFuture = kIsWeb
+      ? WebLocalSongDataSourceImpl.init()
+      : initNativeLocalSongDataSource();
   final cachedUserFuture = LocalUserCacheService.getCachedUserProfile();
 
   await supabaseFuture;
-  final isar = await isarFuture;
+  final localSongDataSource = await localSongDataSourceFuture;
   final cachedUser = await cachedUserFuture;
 
-  // Seed initial dummy data locally in Isar if database is empty (no network calls)
+  // Seed initial dummy data locally in persistent storage if empty (no network calls)
   final container = ProviderContainer(
     overrides: [
-      isarProvider.overrideWithValue(isar),
+      localSongDataSourceProvider.overrideWithValue(localSongDataSource),
       initialCachedUserProvider.overrideWithValue(cachedUser),
     ],
   );
