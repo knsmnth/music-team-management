@@ -7,6 +7,7 @@ import '../../features/app_update/presentation/widgets/update_available_dialog.d
 import '../../features/auth/domain/providers/auth_provider.dart';
 import '../../features/notifications/domain/providers/notification_providers.dart';
 import '../../features/notifications/domain/services/schedule_notification_service.dart';
+import 'pwa_install_banner.dart';
 
 class MainScaffoldWithNavBar extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -57,7 +58,12 @@ class _MainScaffoldWithNavBarState
     });
 
     return Scaffold(
-      body: widget.navigationShell,
+      body: Column(
+        children: [
+          const PwaInstallBanner(),
+          Expanded(child: widget.navigationShell),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(
