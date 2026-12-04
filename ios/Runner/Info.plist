@@ -30,6 +30,19 @@
 	<string>Bansay needs camera access to take a profile photo or song cover photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Bansay needs photo library access so you can select a profile avatar or song cover photo.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.bansay.worshipManagement</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>bansay</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>youtube</string>
