@@ -1,0 +1,42 @@
+# Supabase project configuration for Bansay (Worship Team Management)
+project_id = "mbnmbcsehdsmcipiywip"
+
+[auth]
+enabled = true
+site_url = "https://music-team-management.vercel.app"
+additional_redirect_urls = [
+  "https://music-team-management.vercel.app/auth/callback",
+  "https://music-team-management.vercel.app/reset-password",
+  "https://music-team-management.vercel.app/**",
+  "bansay://app/auth/callback",
+  "http://localhost:*/auth/callback",
+]
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your Bansay account"
+content_path = "./supabase/templates/confirm_signup.html"
+
+[auth.email.template.invite]
+subject = "You're invited to join Bansay"
+content_path = "./supabase/templates/invite_user.html"
+
+[auth.email.template.magic_link]
+subject = "Your Bansay sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new Bansay email address"
+content_path = "./supabase/templates/change_email.html"
+
+[auth.email.template.recovery]
+subject = "Reset your Bansay password"
+content_path = "./supabase/templates/reset_password.html"
+
+[auth.email.template.reauthentication]
+subject = "Your Bansay verification code"
+content_path = "./supabase/templates/reauthentication.html"
