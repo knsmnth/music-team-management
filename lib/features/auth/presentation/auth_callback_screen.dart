@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_assets.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/entities/auth_callback_info.dart';
 import '../domain/providers/auth_provider.dart';
@@ -100,22 +101,28 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
             ? 'This link has expired, was already used, or was opened in a different browser. Please request a new email link.'
             : null);
 
+    final responsive = context.responsive;
     return Scaffold(
       backgroundColor:
           isDark ? const Color(0xFF0B1326) : AppTheme.backgroundColorLight,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: EdgeInsets.symmetric(
+              horizontal: responsive.isCompactPhone ? 16 : 24,
+              vertical: 24,
+            ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(
+                maxWidth: ResponsiveBreakpoints.maxFormWidth,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Image.asset(
                     AppAssets.logoTextNoBox,
-                    height: 92,
+                    height: responsive.isShortLandscape ? 68 : 92,
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) =>
                         const SizedBox.shrink(),
@@ -126,7 +133,9 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                       child: Container(
-                        padding: const EdgeInsets.all(28),
+                        padding: EdgeInsets.all(
+                          responsive.isCompactPhone ? 20 : 28,
+                        ),
                         decoration: BoxDecoration(
                           color: isDark
                               ? const Color(0xFF171F33).withValues(alpha: 0.85)

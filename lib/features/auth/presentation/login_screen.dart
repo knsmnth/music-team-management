@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_assets.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/providers/auth_provider.dart';
 import 'widgets/forgot_password_dialog.dart';
@@ -47,21 +48,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isLoading = ref.watch(authLoadingProvider);
     final errorMessage = ref.watch(authErrorProvider) ?? ref.watch(authCallbackErrorProvider);
 
+    final responsive = context.responsive;
+    final outerH = responsive.isCompactPhone ? 16.0 : 24.0;
+    final cardPad = responsive.isCompactPhone ? 20.0 : 28.0;
+
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0B1326) : AppTheme.backgroundColorLight,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+            padding: EdgeInsets.symmetric(
+              horizontal: outerH,
+              vertical: responsive.isShortLandscape ? 14.0 : 24.0,
+            ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(
+                maxWidth: ResponsiveBreakpoints.maxFormWidth,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // 1. App Header Badge & Title
-                  _buildHeader(isDark),
-                  const SizedBox(height: 32),
+                  _buildHeader(isDark, compact: responsive.isCompactPhone || responsive.isShortLandscape),
+                  SizedBox(height: responsive.isShortLandscape ? 18 : 32),
 
                   // 2. Glassmorphic Login Form Card
                   ClipRRect(
@@ -69,7 +79,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                       child: Container(
-                        padding: const EdgeInsets.all(28),
+                        padding: EdgeInsets.all(cardPad),
                         decoration: BoxDecoration(
                           color: isDark
                               ? const Color(0xFF171F33).withValues(alpha: 0.8)
@@ -181,8 +191,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 18),
 
                               // Password Input Field
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 4,
                                 children: [
                                   _buildLabel('Password', isDark),
                                   GestureDetector(
@@ -320,12 +333,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildHeader(bool isDark) {
+  Widget _buildHeader(bool isDark, {bool compact = false}) {
     return Column(
       children: [
         Image.asset(
           AppAssets.logoTextNoBox,
-          height: 100,
+          height: compact ? 74 : 100,
           fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
         ),

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../core/responsive/adaptive_modal.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
+import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/user_avatar_view.dart';
 import '../../auth/domain/providers/auth_provider.dart';
@@ -77,14 +80,14 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       return;
     }
 
-    showModalBottomSheet(
+    showAdaptiveModalSheet(
       context: context,
-      backgroundColor: Colors.transparent,
+      maxDialogWidth: 500,
       builder: (context) {
         return Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            color: isDark ? const Color(0xFF141C2F) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -196,10 +199,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     final profilesAsync = ref.read(allProfilesProvider);
     final availableProfiles = profilesAsync.value ?? [];
 
-    showModalBottomSheet(
+    showAdaptiveModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      maxDialogWidth: 540,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
@@ -207,10 +209,10 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             final isDark = Theme.of(context).brightness == Brightness.dark;
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.65,
+              height: adaptiveModalHeight(context, phoneFactor: 0.65, maxDesktopHeight: 580),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                color: isDark ? const Color(0xFF141C2F) : Colors.white,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
@@ -254,7 +256,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                             side: BorderSide(
                               color: isSelected
                                   ? AppTheme.primaryColor
-                                  : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                  : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
                             ),
                           ),
                           tileColor: isSelected
@@ -495,314 +497,347 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Event Name
-              Text(
-                'Event Information',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _titleController,
-                decoration: InputDecoration(
-                  labelText: 'Event Title *',
-                  hintText: 'e.g. Sunday Morning Service',
-                  prefixIcon: const Icon(Icons.event_note_rounded, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Please enter event title' : null,
-              ),
-              const SizedBox(height: 14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final gutter = ResponsiveBreakpoints.gutterForWidth(width);
+            final isSplitForm = width >= ResponsiveBreakpoints.splitMedium;
 
-              // 2. Date Selection Card
-              InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(Icons.calendar_month_rounded,
-                            color: AppTheme.primaryColor, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Service Date *',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                color: AppTheme.textSlate,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            Text(
-                              formattedDate,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 14,
-                                fontWeight: _selectedDate != null ? FontWeight.bold : FontWeight.w500,
-                                color: _selectedDate != null
-                                    ? (isDark ? AppTheme.textLight : AppTheme.textDark)
-                                    : AppTheme.textSlate,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.edit_calendar_rounded, size: 18, color: AppTheme.primaryColor),
-                    ],
+            final eventInfoSection = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Event Information',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-
-              // 3. Time Pickers Row
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: _pickStartTime,
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _titleController,
+                  decoration: InputDecoration(
+                    labelText: 'Event Title *',
+                    hintText: 'e.g. Sunday Morning Service',
+                    prefixIcon: const Icon(Icons.event_note_rounded, size: 20),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Please enter event title' : null,
+                ),
+                const SizedBox(height: 14),
+                InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF141C2F) : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Start Time *',
-                                style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11, color: AppTheme.textSlate)),
-                            const SizedBox(height: 2),
-                            Text(
-                              _startTime != null ? _formatTime(_startTime!) : 'Select Start Time',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 14,
-                                fontWeight: _startTime != null ? FontWeight.bold : FontWeight.w500,
-                                color: _startTime != null
-                                    ? (isDark ? AppTheme.textLight : AppTheme.textDark)
-                                    : AppTheme.textSlate,
-                              ),
-                            ),
-                          ],
-                        ),
+                      border: Border.all(
+                        color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: InkWell(
-                      onTap: _pickEndTime,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('End Time *',
-                                style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11, color: AppTheme.textSlate)),
-                            const SizedBox(height: 2),
-                            Text(
-                              _endTime != null ? _formatTime(_endTime!) : 'Select End Time',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 14,
-                                fontWeight: _endTime != null ? FontWeight.bold : FontWeight.w500,
-                                color: _endTime != null
-                                    ? (isDark ? AppTheme.textLight : AppTheme.textDark)
-                                    : AppTheme.textSlate,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // 4. Location
-              TextFormField(
-                controller: _locationController,
-                decoration: InputDecoration(
-                  labelText: 'Location / Sanctuary *',
-                  hintText: 'e.g. Main Sanctuary, Chapel B',
-                  prefixIcon: const Icon(Icons.location_on_rounded, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Please enter location' : null,
-              ),
-              const SizedBox(height: 28),
-
-              // 5. Team Assignment Section
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Team Role Assignments',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                    ),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: _showAddRolePicker,
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Add Role'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
-                      foregroundColor: AppTheme.primaryColor,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      textStyle: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              if (_assignments.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                  ),
-                  child: Center(
-                    child: Column(
+                    child: Row(
                       children: [
-                        const Icon(Icons.group_add_rounded, size: 32, color: AppTheme.textSlate),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No roles added to roster yet.',
-                          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: isDark ? AppTheme.textLight : AppTheme.textDark),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.calendar_month_rounded,
+                              color: AppTheme.primaryColor, size: 20),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tap "+ Add Role" to choose which team roles are required for this service.',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textSlate),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Service Date *',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  color: AppTheme.textSlate,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              Text(
+                                formattedDate,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: _selectedDate != null ? FontWeight.bold : FontWeight.w500,
+                                  color: _selectedDate != null
+                                      ? (isDark ? AppTheme.textLight : AppTheme.textDark)
+                                      : AppTheme.textSlate,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const Icon(Icons.edit_calendar_rounded, size: 18, color: AppTheme.primaryColor),
                       ],
                     ),
                   ),
-                )
-              else
-                ..._assignments.keys.map((role) {
-                  final assigned = _assignments[role] ?? [];
-                  final hasMembers = assigned.isNotEmpty;
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: hasMembers
-                            ? const Color(0xFF10B981).withValues(alpha: 0.5)
-                            : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                      ),
-                      boxShadow: AppTheme.cardShadow,
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.only(left: 14, right: 6, top: 4, bottom: 4),
-                      title: Text(
-                        role.displayName,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textSlate,
-                        ),
-                      ),
-                      subtitle: Text(
-                        hasMembers ? assigned.map((m) => m.name).join(', ') : 'Unassigned (Tap to assign)',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          fontWeight: hasMembers ? FontWeight.bold : FontWeight.normal,
-                          color: hasMembers
-                              ? (isDark ? AppTheme.textLight : AppTheme.textDark)
-                              : const Color(0xFF94A3B8),
-                        ),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: hasMembers
-                                  ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                                  : const Color(0xFF64748B).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              hasMembers ? '${assigned.length} Assigned' : '+ Assign',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: hasMembers ? const Color(0xFF10B981) : const Color(0xFF64748B),
-                              ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickStartTime,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF141C2F) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle_outline_rounded, color: Color(0xFFEF4444), size: 20),
-                            tooltip: 'Remove Role from Roster',
-                            onPressed: () {
-                              setState(() {
-                                _assignments.remove(role);
-                              });
-                            },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Start Time *',
+                                  style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11, color: AppTheme.textSlate)),
+                              const SizedBox(height: 2),
+                              Text(
+                                _startTime != null ? _formatTime(_startTime!) : 'Select Start Time',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: _startTime != null ? FontWeight.bold : FontWeight.w500,
+                                  color: _startTime != null
+                                      ? (isDark ? AppTheme.textLight : AppTheme.textDark)
+                                      : AppTheme.textSlate,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickEndTime,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF141C2F) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('End Time *',
+                                  style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11, color: AppTheme.textSlate)),
+                              const SizedBox(height: 2),
+                              Text(
+                                _endTime != null ? _formatTime(_endTime!) : 'Select End Time',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: _endTime != null ? FontWeight.bold : FontWeight.w500,
+                                  color: _endTime != null
+                                      ? (isDark ? AppTheme.textLight : AppTheme.textDark)
+                                      : AppTheme.textSlate,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _locationController,
+                  decoration: InputDecoration(
+                    labelText: 'Location / Sanctuary *',
+                    hintText: 'e.g. Main Sanctuary, Chapel B',
+                    prefixIcon: const Icon(Icons.location_on_rounded, size: 20),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Please enter location' : null,
+                ),
+              ],
+            );
+
+            final rosterSection = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Team Role Assignments',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: _showAddRolePicker,
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Add Role'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
+                        foregroundColor: AppTheme.primaryColor,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        textStyle: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_assignments.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF141C2F) : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
+                    ),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          const Icon(Icons.group_add_rounded, size: 32, color: AppTheme.textSlate),
+                          const SizedBox(height: 8),
+                          Text(
+                            'No roles added to roster yet.',
+                            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: isDark ? AppTheme.textLight : AppTheme.textDark),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tap "+ Add Role" to choose which team roles are required for this service.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textSlate),
                           ),
                         ],
                       ),
-                      onTap: () => _openMemberPicker(role),
                     ),
-                  );
-                }),
-            ],
-          ),
+                  )
+                else
+                  ..._assignments.keys.map((role) {
+                    final assigned = _assignments[role] ?? [];
+                    final hasMembers = assigned.isNotEmpty;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF141C2F) : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: hasMembers
+                              ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                              : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
+                        ),
+                        boxShadow: AppTheme.cardShadow,
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.only(left: 14, right: 6, top: 4, bottom: 4),
+                        title: Text(
+                          role.displayName,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSlate,
+                          ),
+                        ),
+                        subtitle: Text(
+                          hasMembers ? assigned.map((m) => m.name).join(', ') : 'Unassigned (Tap to assign)',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14,
+                            fontWeight: hasMembers ? FontWeight.bold : FontWeight.normal,
+                            color: hasMembers
+                                ? (isDark ? AppTheme.textLight : AppTheme.textDark)
+                                : const Color(0xFF94A3B8),
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: hasMembers
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                                    : const Color(0xFF64748B).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                hasMembers ? '${assigned.length} Assigned' : '+ Assign',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: hasMembers ? const Color(0xFF10B981) : const Color(0xFF64748B),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              icon: const Icon(Icons.remove_circle_outline_rounded, color: Color(0xFFEF4444), size: 20),
+                              tooltip: 'Remove Role from Roster',
+                              onPressed: () {
+                                setState(() {
+                                  _assignments.remove(role);
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                        onTap: () => _openMemberPicker(role),
+                      ),
+                    );
+                  }),
+              ],
+            );
+
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(gutter),
+              physics: const BouncingScrollPhysics(),
+              child: ResponsiveCenter(
+                maxWidth: isSplitForm ? 1120 : 760,
+                child: isSplitForm
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 5, child: eventInfoSection),
+                          const SizedBox(width: 28),
+                          Expanded(flex: 5, child: rosterSection),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          eventInfoSection,
+                          const SizedBox(height: 28),
+                          rosterSection,
+                        ],
+                      ),
+              ),
+            );
+          },
         ),
       ),
     );

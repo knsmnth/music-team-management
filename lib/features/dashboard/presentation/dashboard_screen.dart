@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_assets.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
+import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/user_avatar_view.dart';
 import '../../auth/domain/providers/auth_provider.dart';
@@ -23,26 +25,81 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final hasRole = user?.hasAssignedRole ?? false;
+    final showDesktopHeader = context.isDesktopOrLaptop;
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _DashboardBrandHeader(),
-              const _DashboardHeader(),
-              if (!hasRole) const _UnassignedRoleBanner(),
-              const SizedBox(height: 20),
-              const _QuickActions(),
-              const SizedBox(height: 24),
-              const _RecentSongLists(),
-              const SizedBox(height: 24),
-              const _UpcomingServices(),
-              const SizedBox(height: 24),
-            ],
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final gutter = ResponsiveBreakpoints.gutterForWidth(width);
+            final isSplit = width >= ResponsiveBreakpoints.splitWide;
+            final useSetlistGrid = width >= 620;
+            final setlistGridColumns = isSplit
+                ? 2
+                : (width >= 960 ? 3 : 2);
+
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 28),
+              child: ResponsiveCenter(
+                maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _DashboardBrandHeader(isDesktopSidebarMode: showDesktopHeader),
+                    const SizedBox(height: 8),
+                    if (!isSplit) ...[
+                      const _DashboardHeader(),
+                      if (!hasRole) ...[
+                        const SizedBox(height: 12),
+                        const _UnassignedRoleBanner(),
+                      ],
+                      const SizedBox(height: 20),
+                      const _QuickActions(),
+                      const SizedBox(height: 24),
+                      _RecentSongLists(
+                        useGrid: useSetlistGrid,
+                        gridColumns: setlistGridColumns,
+                      ),
+                      const SizedBox(height: 24),
+                      const _UpcomingServices(),
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 7,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const _DashboardHeader(),
+                                if (!hasRole) ...[
+                                  const SizedBox(height: 12),
+                                  const _UnassignedRoleBanner(),
+                                ],
+                                const SizedBox(height: 20),
+                                const _QuickActions(),
+                                const SizedBox(height: 24),
+                                _RecentSongLists(
+                                  useGrid: true,
+                                  gridColumns: setlistGridColumns,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 24),
+                          const Expanded(
+                            flex: 5,
+                            child: _UpcomingServices(),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -51,44 +108,57 @@ class DashboardScreen extends ConsumerWidget {
 
 /// Top Brand Header with small transparent logo on the left and Notification Bell on the right
 class _DashboardBrandHeader extends ConsumerWidget {
-  const _DashboardBrandHeader();
+  final bool isDesktopSidebarMode;
+
+  const _DashboardBrandHeader({this.isDesktopSidebarMode = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
+    final accent = AppTheme.accentColor(context);
     final unreadCount = ref.watch(unreadNotificationCountProvider);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18.0, 8.0, 14.0, 4.0),
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Image.asset(
-                AppAssets.logoNoBox,
-                height: 32,
-                width: 32,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.music_note_rounded,
-                  size: 28,
-                  color: AppTheme.primaryColor,
-                ),
+          if (isDesktopSidebarMode)
+            Text(
+              'Dashboard',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: AppTheme.primaryTextColor(context),
               ),
-              const SizedBox(width: 10),
-              Text(
-                'BANSAY',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
-                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
+            )
+          else
+            Row(
+              children: [
+                Image.asset(
+                  AppAssets.logoNoBox,
+                  height: 32,
+                  width: 32,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Icon(
+                    Icons.music_note_rounded,
+                    size: 28,
+                    color: accent,
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 10),
+                Text(
+                  'BANSAY',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.5,
+                    color: AppTheme.primaryTextColor(context),
+                  ),
+                ),
+              ],
+            ),
 
           // Notification Bell Icon with Live Unread Counter Badge
           Stack(
@@ -96,14 +166,10 @@ class _DashboardBrandHeader extends ConsumerWidget {
             children: [
               Container(
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFF1F5F9),
+                  color: AppTheme.surfaceColor(context),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF334155)
-                        : const Color(0xFFE2E8F0),
+                    color: AppTheme.borderColor(context),
                   ),
                 ),
                 child: IconButton(
@@ -113,8 +179,8 @@ class _DashboardBrandHeader extends ConsumerWidget {
                         : Icons.notifications_outlined,
                     size: 22,
                     color: unreadCount > 0
-                        ? AppTheme.primaryColor
-                        : (isDark ? AppTheme.textLight : AppTheme.textDark),
+                        ? accent
+                        : AppTheme.primaryTextColor(context),
                   ),
                   tooltip: 'Notifications',
                   onPressed: () => NotificationCenterModal.show(context),
@@ -130,7 +196,7 @@ class _DashboardBrandHeader extends ConsumerWidget {
                       color: const Color(0xFFEF4444),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                        color: isDark ? AppTheme.backgroundColorDark : Colors.white,
                         width: 1.5,
                       ),
                     ),
@@ -162,7 +228,6 @@ class _UnassignedRoleBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
@@ -219,113 +284,111 @@ class _DashboardHeader extends ConsumerWidget {
 
     final greeting = _getGreeting(firstName);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF0F172A).withValues(alpha: 0.8)
-                  : const Color(0xFFF6F6F8).withValues(alpha: 0.95),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155).withValues(alpha: 0.5)
-                    : const Color(0xFFE2E8F0).withValues(alpha: 0.8),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppTheme.cardColorDark
+                : Colors.white.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppTheme.borderColor(context),
+            ),
+            boxShadow: AppTheme.adaptiveCardShadow(context),
+          ),
+          child: Row(
+            children: [
+              // Synced User Avatar
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFF135BEC).withValues(alpha: 0.2),
+                    width: 2,
+                  ),
+                ),
+                child: UserAvatarView(
+                  avatarUrl: user?.profileImageUrl,
+                  name: userName,
+                  radius: 24,
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                // Synced User Avatar
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: const Color(0xFF135BEC).withValues(alpha: 0.2),
-                      width: 2,
+              const SizedBox(width: 14),
+              // Greeting Text & Synced Name & Role Badge
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      greeting,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                      ),
                     ),
-                  ),
-                  child: UserAvatarView(
-                    avatarUrl: user?.profileImageUrl,
-                    name: userName,
-                    radius: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                // Greeting Text & Synced Name & Role Badge
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        greeting,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            userName,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.secondaryTextColor(context),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              userName,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.textSlate,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isAdmin
+                                ? const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.22 : 0.15)
+                                : isDirector
+                                    ? AppTheme.accentColor(context).withValues(alpha: isDark ? 0.20 : 0.14)
+                                    : isLeader
+                                        ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.20 : 0.15)
+                                        : AppTheme.secondaryTextColor(context).withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
+                          child: Text(
+                            isAdmin
+                                ? 'Admin'
+                                : isDirector
+                                    ? 'Director'
+                                    : isLeader
+                                        ? 'Leader'
+                                        : 'Member',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
                               color: isAdmin
-                                  ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
+                                  ? (isDark ? const Color(0xFFC4B5FD) : const Color(0xFF7C3AED))
                                   : isDirector
-                                      ? const Color(0xFF135BEC).withValues(alpha: 0.15)
+                                      ? AppTheme.accentColor(context)
                                       : isLeader
-                                          ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                                          : const Color(0xFF64748B).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              isAdmin
-                                  ? 'Admin'
-                                  : isDirector
-                                      ? 'Director'
-                                      : isLeader
-                                          ? 'Leader'
-                                          : 'Member',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: isAdmin
-                                    ? const Color(0xFF8B5CF6)
-                                    : isDirector
-                                        ? AppTheme.primaryColor
-                                        : isLeader
-                                            ? const Color(0xFF10B981)
-                                            : const Color(0xFF64748B),
-                              ),
+                                          ? AppTheme.successColor(context)
+                                          : AppTheme.secondaryTextColor(context),
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -342,48 +405,62 @@ class _QuickActions extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = ref.watch(authProvider);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Row(
-        children: [
-          Expanded(
-            child: _QuickActionButton(
-              title: 'Create Setlist',
-              subtitle: 'Build song list',
-              icon: Icons.playlist_add_rounded,
-              iconBgColor: AppTheme.primaryColor.withValues(alpha: 0.1),
-              iconColor: AppTheme.primaryColor,
-              isDark: isDark,
-              onTap: () {
-                if (user?.canCreateSetlist == true) {
-                  context.push('/setlists/new');
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Create Setlist requires role assignment by an Admin or Music Director.'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
-              },
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _QuickActionButton(
-              title: 'Browse Library',
-              subtitle: 'Explore songs',
-              icon: Icons.library_music_rounded,
-              iconBgColor: const Color(0xFF8B5CF6).withValues(alpha: 0.1),
-              iconColor: const Color(0xFF8B5CF6),
-              isDark: isDark,
-              onTap: () {
-                context.go('/songs');
-              },
-            ),
-          ),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 340;
+        final createBtn = _QuickActionButton(
+          title: 'Create Setlist',
+          subtitle: 'Build song list',
+          icon: Icons.playlist_add_rounded,
+          iconBgColor: AppTheme.accentColor(context).withValues(alpha: isDark ? 0.16 : 0.1),
+          iconColor: AppTheme.accentColor(context),
+          isDark: isDark,
+          compact: compact,
+          onTap: () {
+            if (user?.canCreateSetlist == true) {
+              context.push('/setlists/new');
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Create Setlist requires role assignment by an Admin or Music Director.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          },
+        );
+        final browseBtn = _QuickActionButton(
+          title: 'Browse Library',
+          subtitle: 'Explore songs',
+          icon: Icons.library_music_rounded,
+          iconBgColor: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.18 : 0.1),
+          iconColor: isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+          isDark: isDark,
+          compact: compact,
+          onTap: () {
+            context.go('/songs');
+          },
+        );
+
+        if (constraints.maxWidth < 310) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              createBtn,
+              const SizedBox(height: 10),
+              browseBtn,
+            ],
+          );
+        }
+
+        return Row(
+          children: [
+            Expanded(child: createBtn),
+            SizedBox(width: compact ? 8 : 12),
+            Expanded(child: browseBtn),
+          ],
+        );
+      },
     );
   }
 }
@@ -395,6 +472,7 @@ class _QuickActionButton extends StatelessWidget {
   final Color iconBgColor;
   final Color iconColor;
   final bool isDark;
+  final bool compact;
   final VoidCallback onTap;
 
   const _QuickActionButton({
@@ -404,6 +482,7 @@ class _QuickActionButton extends StatelessWidget {
     required this.iconBgColor,
     required this.iconColor,
     required this.isDark,
+    this.compact = false,
     required this.onTap,
   });
 
@@ -415,28 +494,28 @@ class _QuickActionButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(compact ? 10 : 14),
           decoration: BoxDecoration(
-            color: isDark ? AppTheme.cardColorDark : Colors.white,
+            color: AppTheme.surfaceColor(context),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: AppTheme.cardShadow,
+            boxShadow: AppTheme.adaptiveCardShadow(context),
             border: Border.all(
-              color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+              color: AppTheme.borderColor(context),
               width: 1,
             ),
           ),
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: compact ? 36 : 42,
+                height: compact ? 36 : 42,
                 decoration: BoxDecoration(
                   color: iconBgColor,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: iconColor, size: 22),
+                child: Icon(icon, color: iconColor, size: compact ? 19 : 22),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: compact ? 8 : 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,7 +523,7 @@ class _QuickActionButton extends StatelessWidget {
                     Text(
                       title,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14,
+                        fontSize: compact ? 13 : 14,
                         fontWeight: FontWeight.bold,
                         color: isDark ? AppTheme.textLight : AppTheme.textDark,
                       ),
@@ -457,7 +536,7 @@ class _QuickActionButton extends StatelessWidget {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: AppTheme.textSlate,
+                        color: AppTheme.secondaryTextColor(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -473,9 +552,15 @@ class _QuickActionButton extends StatelessWidget {
   }
 }
 
-/// 3. Recent Song Lists (Horizontal Scroll Carousel)
+/// 3. Recent Song Lists (Horizontal Carousel on phones, Multi-column Grid on tablet/desktop)
 class _RecentSongLists extends ConsumerWidget {
-  const _RecentSongLists();
+  final bool useGrid;
+  final int gridColumns;
+
+  const _RecentSongLists({
+    this.useGrid = false,
+    this.gridColumns = 2,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -485,84 +570,112 @@ class _RecentSongLists extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
                 'Recent Song Lists',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: isDark ? AppTheme.textLight : AppTheme.textDark,
                 ),
               ),
-              TextButton(
-                onPressed: () {
-                  context.push('/setlists');
-                },
-                child: Text(
-                  'View All',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryColor,
-                  ),
+            ),
+            TextButton(
+              onPressed: () {
+                context.push('/setlists');
+              },
+              child: Text(
+                'View All',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.accentColor(context),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 160,
-          child: setlistsAsync.when(
-            data: (setlists) {
-              if (setlists.isEmpty) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                    ),
+        setlistsAsync.when(
+          data: (setlists) {
+            if (setlists.isEmpty) {
+              return Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
                   ),
-                  child: Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.playlist_add_rounded, color: AppTheme.primaryColor),
-                        const SizedBox(width: 10),
-                        Text(
-                          'No recent setlists. Tap "Create Setlist" to build one!',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            color: AppTheme.textSlate,
-                          ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.playlist_add_rounded, color: AppTheme.primaryColor),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'No recent setlists. Tap "Create Setlist" to build one!',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: AppTheme.secondaryTextColor(context),
                         ),
-                      ],
+                      ),
                     ),
+                  ],
+                ),
+              );
+            }
+
+            if (useGrid) {
+              final visibleSetlists = setlists.take(6).toList();
+              return ResponsiveIntrinsicGrid(
+                columns: gridColumns,
+                horizontalSpacing: 14,
+                verticalSpacing: 14,
+                children: visibleSetlists
+                    .map(
+                      (s) => _RecentSetlistCard(
+                        setlist: s,
+                        expandWidth: true,
+                      ),
+                    )
+                    .toList(),
+              );
+            }
+
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final cardWidth =
+                    (constraints.maxWidth * 0.82).clamp(220.0, 280.0);
+                return SizedBox(
+                  height: 160,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: setlists.length,
+                    separatorBuilder: (context, index) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      return _RecentSetlistCard(
+                        setlist: setlists[index],
+                        cardWidth: cardWidth,
+                      );
+                    },
                   ),
                 );
-              }
-
-              return ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: setlists.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 14),
-                itemBuilder: (context, index) {
-                  return _RecentSetlistCard(setlist: setlists[index]);
-                },
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => const SizedBox.shrink(),
+              },
+            );
+          },
+          loading: () => const SizedBox(
+            height: 120,
+            child: Center(child: CircularProgressIndicator()),
           ),
+          error: (_, __) => const SizedBox.shrink(),
         ),
       ],
     );
@@ -571,8 +684,14 @@ class _RecentSongLists extends ConsumerWidget {
 
 class _RecentSetlistCard extends StatelessWidget {
   final Setlist setlist;
+  final double cardWidth;
+  final bool expandWidth;
 
-  const _RecentSetlistCard({required this.setlist});
+  const _RecentSetlistCard({
+    required this.setlist,
+    this.cardWidth = 280,
+    this.expandWidth = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -590,8 +709,8 @@ class _RecentSetlistCard extends StatelessWidget {
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        width: 280,
-        height: 157.5,
+        width: expandWidth ? double.infinity : cardWidth,
+        height: 158,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           boxShadow: AppTheme.cardShadow,
@@ -702,74 +821,75 @@ class _UpcomingServices extends ConsumerWidget {
     final eventsAsync = ref.watch(eventsStreamProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
                 'Upcoming Services',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: isDark ? AppTheme.textLight : AppTheme.textDark,
                 ),
               ),
-              TextButton(
-                onPressed: () {
-                  context.go('/calendar');
-                },
-                child: Text(
-                  'Full Calendar',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryColor,
-                  ),
+            ),
+            TextButton(
+              onPressed: () {
+                context.go('/calendar');
+              },
+              child: Text(
+                'Full Calendar',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.accentColor(context),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          eventsAsync.when(
-            data: (events) {
-              if (events.isEmpty) {
-                return Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                    ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        eventsAsync.when(
+          data: (events) {
+            if (events.isEmpty) {
+              return Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
                   ),
-                  child: Center(
-                    child: Text(
-                      'No upcoming services scheduled.',
-                      style: GoogleFonts.plusJakartaSans(color: AppTheme.textSlate, fontSize: 13),
-                    ),
+                ),
+                child: Center(
+                  child: Text(
+                    'No upcoming services scheduled.',
+                    style: GoogleFonts.plusJakartaSans(color: AppTheme.textSlate, fontSize: 13),
                   ),
-                );
-              }
-
-              return ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: events.length > 5 ? 5 : events.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  return _UpcomingServiceCard(event: events[index]);
-                },
+                ),
               );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => const SizedBox.shrink(),
-          ),
-        ],
-      ),
+            }
+
+            return ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: events.length > 5 ? 5 : events.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                return _UpcomingServiceCard(event: events[index]);
+              },
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, __) => const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 }
@@ -799,11 +919,11 @@ class _UpcomingServiceCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDark ? AppTheme.cardColorDark : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: AppTheme.cardShadow,
+          color: AppTheme.surfaceColor(context),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: AppTheme.adaptiveCardShadow(context),
           border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+            color: AppTheme.borderColor(context),
             width: 1,
           ),
         ),
@@ -814,7 +934,7 @@ class _UpcomingServiceCard extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 color: isDark
-                    ? AppTheme.primaryColor.withValues(alpha: 0.15)
+                    ? AppTheme.primaryAccentDark.withValues(alpha: 0.14)
                     : const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -826,7 +946,7 @@ class _UpcomingServiceCard extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryColor,
+                      color: AppTheme.accentColor(context),
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -835,7 +955,7 @@ class _UpcomingServiceCard extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryColor,
+                      color: AppTheme.accentColor(context),
                     ),
                   ),
                 ],
@@ -851,7 +971,7 @@ class _UpcomingServiceCard extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                      color: AppTheme.primaryTextColor(context),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -859,10 +979,10 @@ class _UpcomingServiceCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.location_on_outlined,
                         size: 14,
-                        color: AppTheme.textSlate,
+                        color: AppTheme.secondaryTextColor(context),
                       ),
                       const SizedBox(width: 4),
                       Expanded(
@@ -871,7 +991,7 @@ class _UpcomingServiceCard extends StatelessWidget {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: AppTheme.textSlate,
+                            color: AppTheme.secondaryTextColor(context),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -887,8 +1007,12 @@ class _UpcomingServiceCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: isConfirmed
-                    ? const Color(0xFFDCFCE7)
-                    : const Color(0xFFFEF3C7),
+                    ? (isDark
+                        ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                        : const Color(0xFFDCFCE7))
+                    : (isDark
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.18)
+                        : const Color(0xFFFEF3C7)),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -897,8 +1021,8 @@ class _UpcomingServiceCard extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                   color: isConfirmed
-                      ? const Color(0xFF15803D)
-                      : const Color(0xFFB45309),
+                      ? AppTheme.successColor(context)
+                      : AppTheme.warningColor(context),
                 ),
               ),
             ),

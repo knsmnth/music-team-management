@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_assets.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/providers/auth_provider.dart';
 
@@ -55,123 +56,132 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLoading = ref.watch(authLoadingProvider);
     final errorMessage = ref.watch(authErrorProvider);
+    final responsive = context.responsive;
+    final isElevatedCard = responsive.isTabletOrLarger;
+    final isCompact = responsive.isCompactPhone;
 
-    return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0B1326) : AppTheme.backgroundColorLight,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: isDark ? AppTheme.textLight : AppTheme.textDark),
-          onPressed: () => context.pop(),
+    Widget buildFirstNameField() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildLabel('First Name', isDark),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: _firstNameController,
+            textCapitalization: TextCapitalization.words,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 14,
+              color: isDark ? AppTheme.textLight : AppTheme.textDark,
+            ),
+            decoration: _inputDecoration(
+              hint: 'e.g. Alex',
+              icon: Icons.person_outline,
+              isDark: isDark,
+            ),
+            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+          ),
+        ],
+      );
+    }
+
+    Widget buildLastNameField() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildLabel('Last Name', isDark),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: _lastNameController,
+            textCapitalization: TextCapitalization.words,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 14,
+              color: isDark ? AppTheme.textLight : AppTheme.textDark,
+            ),
+            decoration: _inputDecoration(
+              hint: 'e.g. Morgan',
+              icon: Icons.person_outline,
+              isDark: isDark,
+            ),
+            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+          ),
+        ],
+      );
+    }
+
+    final formContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Image.asset(
+            AppAssets.logoTextNoBox,
+            height: responsive.isShortLandscape ? 56 : 72,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Image.asset(
-                      AppAssets.logoTextNoBox,
-                      height: 72,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Create Account',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Register your profile to access church song library and worship setlists',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      color: AppTheme.textSlate,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        Text(
+          'Create Account',
+          textAlign: isElevatedCard ? TextAlign.center : TextAlign.start,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: isDark ? AppTheme.textLight : AppTheme.textDark,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Register your profile to access church song library and worship setlists',
+          textAlign: isElevatedCard ? TextAlign.center : TextAlign.start,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.secondaryTextColor(context),
+          ),
+        ),
+        const SizedBox(height: 24),
 
-                  if (errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
-                      ),
-                      child: Text(
-                        errorMessage,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          color: const Color(0xFFEF4444),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+        if (errorMessage != null) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.4),
+              ),
+            ),
+            child: Text(
+              errorMessage,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                color: const Color(0xFFEF4444),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // First Name & Last Name (stack on compact phones < 380dp)
+              if (isCompact) ...[
+                buildFirstNameField(),
+                const SizedBox(height: 14),
+                buildLastNameField(),
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: buildFirstNameField()),
+                    const SizedBox(width: 12),
+                    Expanded(child: buildLastNameField()),
                   ],
-
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // First Name & Last Name Row
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildLabel('First Name', isDark),
-                                  const SizedBox(height: 6),
-                                  TextFormField(
-                                    controller: _firstNameController,
-                                    textCapitalization: TextCapitalization.words,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 14,
-                                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                                    ),
-                                    decoration: _inputDecoration(hint: 'e.g. Alex', icon: Icons.person_outline, isDark: isDark),
-                                    validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildLabel('Last Name', isDark),
-                                  const SizedBox(height: 6),
-                                  TextFormField(
-                                    controller: _lastNameController,
-                                    textCapitalization: TextCapitalization.words,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 14,
-                                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                                    ),
-                                    decoration: _inputDecoration(hint: 'e.g. Morgan', icon: Icons.person_outline, isDark: isDark),
-                                    validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
+                ),
+              const SizedBox(height: 16),
 
                         // Email
                         _buildLabel('Email Address', isDark),
@@ -264,11 +274,55 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF0B1326) : AppTheme.backgroundColorLight,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_rounded, color: isDark ? AppTheme.textLight : AppTheme.textDark),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 16.0 : 24.0,
+              vertical: 16.0,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isElevatedCard ? 500 : ResponsiveBreakpoints.maxFormWidth,
               ),
+              child: isElevatedCard
+                  ? Container(
+                      padding: const EdgeInsets.all(28),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF171F33).withValues(alpha: 0.9)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppTheme.borderColor(context)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: isDark
+                                ? Colors.black.withValues(alpha: 0.35)
+                                : const Color(0xFF0F172A).withValues(alpha: 0.08),
+                            blurRadius: 28,
+                            offset: const Offset(0, 12),
+                          ),
+                        ],
+                      ),
+                      child: formContent,
+                    )
+                  : formContent,
             ),
           ),
         ),

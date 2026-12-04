@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/responsive/adaptive_modal.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
+import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth/domain/providers/auth_provider.dart';
 import '../data/repositories/event_repository_impl.dart';
@@ -38,35 +41,127 @@ class ServiceCalendarScreen extends ConsumerWidget {
             )
           : null,
       body: SafeArea(
-        child: Column(
-          children: [
-            if (!hasRole)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                color: const Color(0xFFFEF3C7),
-                child: Row(
-                  children: [
-                    const Icon(Icons.lock_clock_rounded, color: Color(0xFFD97706), size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Role Assignment Pending: Your Admin or Music Director will assign your role soon!',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFFB45309)),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isSplitCalendar =
+                constraints.maxWidth >= ResponsiveBreakpoints.splitMedium;
+            final isShortStacked = !isSplitCalendar &&
+                constraints.maxHeight < ResponsiveBreakpoints.shortHeightMax;
+
+            final rolePendingBanner = !hasRole
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    color: AppTheme.isDarkMode(context)
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.16)
+                        : const Color(0xFFFEF3C7),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.lock_clock_rounded,
+                          color: AppTheme.warningColor(context),
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Role Assignment Pending: Your Admin or Music Director will assign your role soon!',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.warningColor(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink();
+
+            if (isSplitCalendar) {
+              final leftPaneWidth =
+                  (constraints.maxWidth * 0.44).clamp(380.0, 470.0);
+              return Column(
+                children: [
+                  rolePendingBanner,
+                  const _CalendarHeader(),
+                  Expanded(
+                    child: ResponsiveCenter(
+                      maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: leftPaneWidth,
+                            child: const SingleChildScrollView(
+                              physics: BouncingScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(20, 16, 16, 24),
+                              child: _MonthCalendarGrid(isExpandedPane: true),
+                            ),
+                          ),
+                          VerticalDivider(
+                            width: 1,
+                            color: AppTheme.dividerColor(context),
+                          ),
+                          const Expanded(
+                            child: _HourlyTimelineView(),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              );
+            }
+
+            if (isShortStacked) {
+              // Short-height phone landscape: keep calendar & timeline scrollable together
+              return Column(
+                children: [
+                  rolePendingBanner,
+                  const _CalendarHeader(),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        children: [
+                          const _MonthCalendarGrid(),
+                          Divider(
+                            height: 1,
+                            color: AppTheme.dividerColor(context),
+                          ),
+                          const _HourlyTimelineView(shrinkWrapScroll: true),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            return Column(
+              children: [
+                rolePendingBanner,
+                // 1. Header & Month Selector (Glassmorphic)
+                const _CalendarHeader(),
+                // 2. Full Interactive Month Calendar Grid
+                const ResponsiveCenter(
+                  maxWidth: 740,
+                  child: _MonthCalendarGrid(),
                 ),
-              ),
-            // 1. Header & Month Selector (Glassmorphic)
-            const _CalendarHeader(),
-            // 2. Full Interactive Month Calendar Grid
-            const _MonthCalendarGrid(),
-            const Divider(height: 1, color: Color(0xFFE2E8F0)),
-            // 3. Hourly Duration Timeline (Day View)
-            const Expanded(
-              child: _HourlyTimelineView(),
-            ),
-          ],
+                Divider(height: 1, color: AppTheme.dividerColor(context)),
+                // 3. Hourly Duration Timeline (Day View)
+                const Expanded(
+                  child: ResponsiveCenter(
+                    maxWidth: 740,
+                    child: _HourlyTimelineView(),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -78,10 +173,9 @@ class _CalendarHeader extends ConsumerWidget {
   const _CalendarHeader();
 
   void _openMonthYearPicker(BuildContext context, WidgetRef ref, DateTime currentMonth) {
-    showModalBottomSheet(
+    showAdaptiveModalSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+      maxDialogWidth: 440,
       builder: (context) {
         return _MonthYearPickerModal(
           initialMonth: currentMonth,
@@ -96,7 +190,8 @@ class _CalendarHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
+    final accent = AppTheme.accentColor(context);
     final selectedMonth = ref.watch(selectedCalendarMonthProvider);
     final monthYearLabel = DateFormat('MMMM yyyy').format(selectedMonth);
 
@@ -105,98 +200,106 @@ class _CalendarHeader extends ConsumerWidget {
         filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: Container(
           height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: isDark
-                ? const Color(0xFF0F172A).withValues(alpha: 0.9)
-                : Colors.white.withValues(alpha: 0.9),
+                ? AppTheme.backgroundColorDark.withValues(alpha: 0.92)
+                : Colors.white.withValues(alpha: 0.94),
             border: Border(
               bottom: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                color: AppTheme.dividerColor(context),
                 width: 1,
               ),
             ),
           ),
-          child: Row(
-            children: [
-              IconButton(
-                onPressed: () {
-                  final prevMonth = DateTime(selectedMonth.year, selectedMonth.month - 1, 1);
-                  ref.read(selectedCalendarMonthProvider.notifier).state = prevMonth;
-                  ref.read(selectedCalendarDateProvider.notifier).state = null;
-                },
-                icon: Icon(
-                  Icons.chevron_left_rounded,
-                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                  size: 28,
+          child: ResponsiveCenter(
+            maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () {
+                    final prevMonth = DateTime(selectedMonth.year, selectedMonth.month - 1, 1);
+                    ref.read(selectedCalendarMonthProvider.notifier).state = prevMonth;
+                    ref.read(selectedCalendarDateProvider.notifier).state = null;
+                  },
+                  icon: Icon(
+                    Icons.chevron_left_rounded,
+                    color: AppTheme.primaryTextColor(context),
+                    size: 28,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: () => _openMonthYearPicker(context, ref, selectedMonth),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          monthYearLabel,
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                Expanded(
+                  child: InkWell(
+                    onTap: () => _openMonthYearPicker(context, ref, selectedMonth),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              monthYearLabel,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.primaryTextColor(context),
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.arrow_drop_down_rounded,
-                          size: 24,
-                          color: AppTheme.primaryColor,
-                        ),
-                      ],
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.arrow_drop_down_rounded,
+                            size: 24,
+                            color: accent,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              IconButton(
-                onPressed: () {
-                  final nextMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 1);
-                  ref.read(selectedCalendarMonthProvider.notifier).state = nextMonth;
-                  ref.read(selectedCalendarDateProvider.notifier).state = null;
-                },
-                icon: Icon(
-                  Icons.chevron_right_rounded,
-                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                  size: 28,
-                ),
-              ),
-              InkWell(
-                onTap: () {
-                  final now = DateTime.now();
-                  ref.read(selectedCalendarMonthProvider.notifier).state = DateTime(now.year, now.month, 1);
-                  ref.read(selectedCalendarDateProvider.notifier).state = DateTime(now.year, now.month, now.day);
-                },
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
+                IconButton(
+                  onPressed: () {
+                    final nextMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 1);
+                    ref.read(selectedCalendarMonthProvider.notifier).state = nextMonth;
+                    ref.read(selectedCalendarDateProvider.notifier).state = null;
+                  },
+                  icon: Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppTheme.primaryTextColor(context),
+                    size: 28,
                   ),
-                  child: Text(
-                    'Today',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryColor,
+                ),
+                InkWell(
+                  onTap: () {
+                    final now = DateTime.now();
+                    ref.read(selectedCalendarMonthProvider.notifier).state = DateTime(now.year, now.month, 1);
+                    ref.read(selectedCalendarDateProvider.notifier).state = DateTime(now.year, now.month, now.day);
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: isDark ? 0.16 : 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Today',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: accent,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -229,7 +332,8 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
+    final accent = AppTheme.accentColor(context);
 
     final months = [
       'Jan', 'Feb', 'Mar', 'Apr',
@@ -240,8 +344,11 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: isDark
+            ? const Border(top: BorderSide(color: AppTheme.borderDark))
+            : null,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -255,7 +362,7 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                  color: AppTheme.primaryTextColor(context),
                 ),
               ),
               IconButton(
@@ -270,10 +377,10 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              color: AppTheme.elevatedSurfaceColor(context),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color: AppTheme.borderColor(context),
               ),
             ),
             child: Row(
@@ -290,7 +397,7 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryColor,
+                    color: accent,
                   ),
                 ),
                 IconButton(
@@ -332,12 +439,12 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
                   decoration: BoxDecoration(
                     color: isCurrentSelected
                         ? AppTheme.primaryColor
-                        : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
+                        : AppTheme.elevatedSurfaceColor(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isCurrentSelected
                           ? AppTheme.primaryColor
-                          : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          : AppTheme.borderColor(context),
                     ),
                   ),
                   child: Center(
@@ -348,7 +455,7 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
                         fontWeight: isCurrentSelected ? FontWeight.bold : FontWeight.w600,
                         color: isCurrentSelected
                             ? Colors.white
-                            : (isDark ? AppTheme.textLight : AppTheme.textDark),
+                            : AppTheme.primaryTextColor(context),
                       ),
                     ),
                   ),
@@ -365,25 +472,34 @@ class _MonthYearPickerModalState extends State<_MonthYearPickerModal> {
 
 /// 2. Full Month Calendar Grid Widget with Event Indicators
 class _MonthCalendarGrid extends ConsumerWidget {
-  const _MonthCalendarGrid();
+  final bool isExpandedPane;
+
+  const _MonthCalendarGrid({this.isExpandedPane = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
+    final accent = AppTheme.accentColor(context);
     final selectedMonth = ref.watch(selectedCalendarMonthProvider);
     final selectedDate = ref.watch(selectedCalendarDateProvider);
     final eventsMap = ref.watch(monthlyEventsMapProvider);
 
-    // Weekday abbreviations
-    final weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    // Weekday abbreviations (Sunday-first layout)
+    const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
-    // Calculate grid items
+    // Calculate grid items for SUN–SAT layout
     final daysInMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 0).day;
     final firstWeekday = DateTime(selectedMonth.year, selectedMonth.month, 1).weekday; // 1 = Mon, 7 = Sun
-    final leadingPaddingDays = firstWeekday - 1;
+    final leadingPaddingDays = firstWeekday % 7; // Sun=0, Mon=1, ..., Sat=6
+    final usedSlots = leadingPaddingDays + daysInMonth;
+    final trailingPaddingDays = (7 - (usedSlots % 7)) % 7;
+    final totalCells = usedSlots + trailingPaddingDays;
 
     // Days from previous month for leading grid slots
     final prevMonthDaysCount = DateTime(selectedMonth.year, selectedMonth.month, 0).day;
+    final mutedOtherMonthColor = isDark
+        ? AppTheme.textSlateDark.withValues(alpha: 0.32)
+        : const Color(0xFFCBD5E1);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -417,160 +533,191 @@ class _MonthCalendarGrid extends ConsumerWidget {
         },
         child: Container(
           key: ValueKey(selectedMonth),
-          color: isDark ? AppTheme.backgroundColorDark : const Color(0xFFF8FAFC),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Column(
-        children: [
-          // Weekday Labels Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: weekdays.map((day) {
-              return SizedBox(
-                width: 40,
-                child: Text(
-                  day,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textSlate,
-                  ),
-                ),
-              );
-            }).toList(),
+          decoration: isExpandedPane
+              ? AppTheme.cardDecoration(context, borderRadius: 18)
+              : BoxDecoration(color: AppTheme.scaffoldColor(context)),
+          padding: EdgeInsets.symmetric(
+            horizontal: isExpandedPane ? 14 : 12,
+            vertical: isExpandedPane ? 14 : 10,
           ),
-          const SizedBox(height: 6),
-
-          // 7-Column Days Grid
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: leadingPaddingDays + daysInMonth,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              childAspectRatio: 1.1,
-              mainAxisSpacing: 4,
-              crossAxisSpacing: 4,
-            ),
-            itemBuilder: (context, index) {
-              if (index < leadingPaddingDays) {
-                // Leading days from previous month
-                final dayNum = prevMonthDaysCount - (leadingPaddingDays - 1 - index);
-                return Center(
-                  child: Text(
-                    '$dayNum',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+          child: Column(
+            children: [
+              // Weekday Labels Row (SUN–SAT with subtle worship-day Sunday accent)
+              Row(
+                children: weekdays.map((day) {
+                  final isSunday = day == 'SUN';
+                  return Expanded(
+                    child: Text(
+                      day,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                        color: isSunday
+                            ? accent
+                            : AppTheme.secondaryTextColor(context),
+                      ),
                     ),
-                  ),
-                );
-              }
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 6),
 
-              final dayNum = index - leadingPaddingDays + 1;
-              final cellDate = DateTime(selectedMonth.year, selectedMonth.month, dayNum);
+              // 7-Column Balanced Days Grid (includes leading prev-month & trailing next-month days)
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: totalCells,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  mainAxisExtent: isExpandedPane ? 52 : 44,
+                  mainAxisSpacing: isExpandedPane ? 6 : 5,
+                  crossAxisSpacing: isExpandedPane ? 6 : 5,
+                ),
+                itemBuilder: (context, index) {
+                  if (index < leadingPaddingDays) {
+                    // Leading days from previous month
+                    final dayNum = prevMonthDaysCount - (leadingPaddingDays - 1 - index);
+                    return Center(
+                      child: Text(
+                        '$dayNum',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: mutedOtherMonthColor,
+                        ),
+                      ),
+                    );
+                  }
 
-              final isSelected = selectedDate != null &&
-                  selectedDate.year == cellDate.year &&
-                  selectedDate.month == cellDate.month &&
-                  selectedDate.day == cellDate.day;
+                  if (index >= usedSlots) {
+                    // Trailing days from next month to keep rows visually balanced
+                    final nextMonthDay = index - usedSlots + 1;
+                    return Center(
+                      child: Text(
+                        '$nextMonthDay',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: mutedOtherMonthColor,
+                        ),
+                      ),
+                    );
+                  }
 
-              final isToday = DateTime.now().year == cellDate.year &&
-                  DateTime.now().month == cellDate.month &&
-                  DateTime.now().day == cellDate.day;
+                  final dayNum = index - leadingPaddingDays + 1;
+                  final cellDate = DateTime(selectedMonth.year, selectedMonth.month, dayNum);
+                  final isSundayCell = cellDate.weekday == DateTime.sunday;
 
-              final key = DateTime(cellDate.year, cellDate.month, cellDate.day);
-              final eventsForCell = eventsMap[key] ?? [];
-              final hasEvents = eventsForCell.isNotEmpty;
+                  final isSelected = selectedDate != null &&
+                      selectedDate.year == cellDate.year &&
+                      selectedDate.month == cellDate.month &&
+                      selectedDate.day == cellDate.day;
 
-              return InkWell(
-                onTap: () {
-                  ref.read(selectedCalendarDateProvider.notifier).state = cellDate;
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppTheme.primaryColor
-                        : (isToday
-                            ? AppTheme.primaryColor.withValues(alpha: 0.15)
-                            : (isDark ? const Color(0xFF1E293B) : Colors.white)),
+                  final now = DateTime.now();
+                  final isToday = now.year == cellDate.year &&
+                      now.month == cellDate.month &&
+                      now.day == cellDate.day;
+
+                  final key = DateTime(cellDate.year, cellDate.month, cellDate.day);
+                  final eventsForCell = eventsMap[key] ?? [];
+                  final hasEvents = eventsForCell.isNotEmpty;
+
+                  return InkWell(
+                    onTap: () {
+                      ref.read(selectedCalendarDateProvider.notifier).state = cellDate;
+                    },
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isSelected
-                          ? AppTheme.primaryColor
-                          : (isToday
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppTheme.primaryColor
+                            : (isToday
+                                ? accent.withValues(alpha: isDark ? 0.18 : 0.14)
+                                : AppTheme.surfaceColor(context)),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected
                               ? AppTheme.primaryColor
-                              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      width: isToday || isSelected ? 1.5 : 1.0,
-                    ),
-                    boxShadow: isSelected
-                        ? [
-                            const BoxShadow(
-                              color: Color.fromRGBO(19, 91, 236, 0.3),
-                              blurRadius: 6,
-                              offset: Offset(0, 3),
-                            )
-                          ]
-                        : null,
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                              : (isToday
+                                  ? accent
+                                  : AppTheme.borderColor(context)),
+                          width: isToday || isSelected ? 1.5 : 1.0,
+                        ),
+                        boxShadow: isSelected && !isDark
+                            ? [
+                                const BoxShadow(
+                                  color: Color.fromRGBO(19, 91, 236, 0.28),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 3),
+                                )
+                              ]
+                            : null,
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          Text(
-                            '$dayNum',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.w600,
-                              color: isSelected
-                                  ? Colors.white
-                                  : (isDark ? AppTheme.textLight : AppTheme.textDark),
-                            ),
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '$dayNum',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isSundayCell && !isToday
+                                          ? accent
+                                          : AppTheme.primaryTextColor(context)),
+                                ),
+                              ),
+                              if (hasEvents) ...[
+                                const SizedBox(height: 2),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: eventsForCell.take(3).map((e) {
+                                    return Container(
+                                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : (e.isConfirmed
+                                                ? AppTheme.successColor(context)
+                                                : AppTheme.warningColor(context)),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ],
                           ),
-                          if (hasEvents) ...[
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: eventsForCell.take(3).map((e) {
-                                return Container(
-                                  margin: const EdgeInsets.symmetric(horizontal: 1),
-                                  width: 5,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : (e.isConfirmed
-                                            ? const Color(0xFF10B981)
-                                            : const Color(0xFFF59E0B)),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              );
-            },
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  ),
-);
+    );
   }
 }
 
 /// 3. Hourly Duration Timeline (Day Schedule View)
 class _HourlyTimelineView extends ConsumerWidget {
-  const _HourlyTimelineView();
+  final bool shrinkWrapScroll;
+
+  const _HourlyTimelineView({this.shrinkWrapScroll = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -595,17 +742,15 @@ class _HourlyTimelineView extends ConsumerWidget {
 
     final dateFormatted = DateFormat('EEEE, MMMM d, yyyy').format(selectedDate);
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Date Banner Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Date Banner Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -613,48 +758,61 @@ class _HourlyTimelineView extends ConsumerWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textSlate,
+                      color: AppTheme.secondaryTextColor(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     dateFormatted,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                      color: AppTheme.primaryTextColor(context),
                     ),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${events.length} ${events.length == 1 ? 'Service' : 'Services'}',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryColor,
-                  ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.accentColor(context).withValues(alpha: isDark ? 0.16 : 0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${events.length} ${events.length == 1 ? 'Service' : 'Services'}',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.accentColor(context),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
 
-          // Hourly Timeline List or Empty State
-          if (events.isEmpty)
-            _buildEmptyState(context, ref, selectedDate, currentUser?.canCreateEvents == true, isDark)
-          else
-            ...events.map((event) => _buildHourlyEventCard(context, ref, event, isDark)),
+        // Hourly Timeline List or Empty State
+        if (events.isEmpty)
+          _buildEmptyState(context, ref, selectedDate, currentUser?.canCreateEvents == true, isDark)
+        else
+          ...events.map((event) => _buildHourlyEventCard(context, ref, event, isDark)),
 
-          const SizedBox(height: 30),
-        ],
-      ),
+        const SizedBox(height: 30),
+      ],
+    );
+
+    if (shrinkWrapScroll) {
+      return Padding(padding: const EdgeInsets.all(16), child: content);
+    }
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      child: content,
     );
   }
 
@@ -673,16 +831,14 @@ class _HourlyTimelineView extends ConsumerWidget {
       return entry.key.year == selectedMonth.year && entry.key.month == selectedMonth.month;
     }).fold<int>(0, (sum, entry) => sum + entry.value.length);
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
+    final overviewContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -690,74 +846,71 @@ class _HourlyTimelineView extends ConsumerWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textSlate,
+                      color: AppTheme.secondaryTextColor(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     monthLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                      color: AppTheme.primaryTextColor(context),
                     ),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '$monthEventsCount ${monthEventsCount == 1 ? 'Service' : 'Services'}',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isDark ? AppTheme.cardColorDark : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-              ),
-              boxShadow: AppTheme.cardShadow,
             ),
-            child: Center(
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.touch_app_rounded,
-                      size: 32,
-                      color: AppTheme.primaryColor,
-                    ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.accentColor(context).withValues(alpha: isDark ? 0.16 : 0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '$monthEventsCount ${monthEventsCount == 1 ? 'Service' : 'Services'}',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.accentColor(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: AppTheme.cardDecoration(context, borderRadius: 16),
+          child: Center(
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentColor(context).withValues(alpha: isDark ? 0.16 : 0.1),
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    monthEventsCount > 0
-                        ? 'Select a date in $monthLabel'
-                        : 'No services scheduled in $monthLabel',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(
+                  child: Icon(
+                    Icons.touch_app_rounded,
+                    size: 32,
+                    color: AppTheme.accentColor(context),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  monthEventsCount > 0
+                      ? 'Select a date in $monthLabel'
+                      : 'No services scheduled in $monthLabel',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                      color: AppTheme.primaryTextColor(context),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -768,7 +921,7 @@ class _HourlyTimelineView extends ConsumerWidget {
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
-                      color: AppTheme.textSlate,
+                      color: AppTheme.secondaryTextColor(context),
                     ),
                   ),
                   if (canCreate) ...[
@@ -796,7 +949,16 @@ class _HourlyTimelineView extends ConsumerWidget {
           ),
           const SizedBox(height: 30),
         ],
-      ),
+      );
+
+    if (shrinkWrapScroll) {
+      return Padding(padding: const EdgeInsets.all(16), child: overviewContent);
+    }
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      child: overviewContent,
     );
   }
 
@@ -811,27 +973,20 @@ class _HourlyTimelineView extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.cardColorDark : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-        ),
-        boxShadow: AppTheme.cardShadow,
-      ),
+      decoration: AppTheme.cardDecoration(context, borderRadius: 16),
       child: Center(
         child: Column(
           children: [
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                color: AppTheme.accentColor(context).withValues(alpha: isDark ? 0.16 : 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.event_available_rounded,
                 size: 32,
-                color: AppTheme.primaryColor,
+                color: AppTheme.accentColor(context),
               ),
             ),
             const SizedBox(height: 12),
@@ -840,7 +995,7 @@ class _HourlyTimelineView extends ConsumerWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                color: AppTheme.primaryTextColor(context),
               ),
             ),
             const SizedBox(height: 4),
@@ -849,7 +1004,7 @@ class _HourlyTimelineView extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
-                color: AppTheme.textSlate,
+                color: AppTheme.secondaryTextColor(context),
               ),
             ),
             if (canCreate) ...[
@@ -881,7 +1036,7 @@ class _HourlyTimelineView extends ConsumerWidget {
       builder: (context) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          backgroundColor: AppTheme.surfaceColor(context),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
             children: [
@@ -959,6 +1114,7 @@ class _HourlyTimelineView extends ConsumerWidget {
   }
 
   Widget _buildHourlyEventCard(BuildContext context, WidgetRef ref, Event event, bool isDark) {
+    final accent = AppTheme.accentColor(context);
     final durationStr = _calculateDuration(event.startTime, event.endTime);
     final isConfirmed = event.isConfirmed;
 
@@ -968,20 +1124,12 @@ class _HourlyTimelineView extends ConsumerWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.cardColorDark : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppTheme.cardShadow,
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          width: 1,
-        ),
-      ),
+      decoration: AppTheme.cardDecoration(context, borderRadius: 16),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
-            // Direct Linkage to Service Details Screen (flutter_09.png)
+            // Direct Linkage to Service Details Screen
             context.push('/calendar/${event.id}');
           },
           borderRadius: BorderRadius.circular(16),
@@ -997,8 +1145,8 @@ class _HourlyTimelineView extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: isConfirmed
-                            ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                            : AppTheme.primaryColor.withValues(alpha: 0.15),
+                            ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.14)
+                            : accent.withValues(alpha: isDark ? 0.16 : 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -1006,16 +1154,16 @@ class _HourlyTimelineView extends ConsumerWidget {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: isConfirmed ? const Color(0xFF10B981) : AppTheme.primaryColor,
+                          color: isConfirmed ? AppTheme.successColor(context) : accent,
                           letterSpacing: 0.5,
                         ),
                       ),
                     ),
                     const Spacer(),
-                    const Icon(
+                    Icon(
                       Icons.schedule_rounded,
                       size: 14,
-                      color: AppTheme.primaryColor,
+                      color: accent,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -1023,7 +1171,7 @@ class _HourlyTimelineView extends ConsumerWidget {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.primaryColor,
+                        color: accent,
                       ),
                     ),
                     if (durationStr.isNotEmpty) ...[
@@ -1031,7 +1179,7 @@ class _HourlyTimelineView extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF64748B).withValues(alpha: 0.1),
+                          color: AppTheme.elevatedSurfaceColor(context),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -1039,7 +1187,7 @@ class _HourlyTimelineView extends ConsumerWidget {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.textSlate,
+                            color: AppTheme.secondaryTextColor(context),
                           ),
                         ),
                       ),
@@ -1054,7 +1202,7 @@ class _HourlyTimelineView extends ConsumerWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    color: AppTheme.primaryTextColor(context),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1062,10 +1210,10 @@ class _HourlyTimelineView extends ConsumerWidget {
                 // Location & Team Count Details
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.location_on_outlined,
                       size: 15,
-                      color: Color(0xFFEF4444),
+                      color: AppTheme.dangerColor(context),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -1074,7 +1222,7 @@ class _HourlyTimelineView extends ConsumerWidget {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: AppTheme.textSlate,
+                          color: AppTheme.secondaryTextColor(context),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1082,10 +1230,10 @@ class _HourlyTimelineView extends ConsumerWidget {
                     ),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.groups_rounded,
                           size: 15,
-                          color: Color(0xFF64748B),
+                          color: AppTheme.secondaryTextColor(context),
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -1093,7 +1241,7 @@ class _HourlyTimelineView extends ConsumerWidget {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.textSlate,
+                            color: AppTheme.secondaryTextColor(context),
                           ),
                         ),
                       ],
@@ -1101,10 +1249,10 @@ class _HourlyTimelineView extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Divider(height: 1),
+                Divider(height: 1, color: AppTheme.dividerColor(context)),
                 const SizedBox(height: 10),
 
-                // Bottom Action Prompt: "Tap to view Service Details & Setlist ->" and "Mark Done"
+                // Bottom Action Prompt: "View Details" and "Complete Service"
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -1115,14 +1263,14 @@ class _HourlyTimelineView extends ConsumerWidget {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryColor,
+                            color: accent,
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 12,
-                          color: AppTheme.primaryColor,
+                          color: accent,
                         ),
                       ],
                     ),
@@ -1131,8 +1279,8 @@ class _HourlyTimelineView extends ConsumerWidget {
                       icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
                       label: const Text('Complete Service'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? AppTheme.textLight : AppTheme.textDark,
-                        side: BorderSide(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                        foregroundColor: AppTheme.primaryTextColor(context),
+                        side: BorderSide(color: AppTheme.borderColor(context)),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

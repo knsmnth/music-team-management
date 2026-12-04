@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/responsive/adaptive_modal.dart';
+import '../../../../core/responsive/responsive_breakpoints.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
 import '../../../profile/domain/entities/team_role.dart';
@@ -15,10 +17,9 @@ class NotificationCenterModal extends ConsumerWidget {
   const NotificationCenterModal({super.key});
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    showAdaptiveModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      maxDialogWidth: 560,
       builder: (_) => const NotificationCenterModal(),
     );
   }
@@ -41,26 +42,32 @@ class NotificationCenterModal extends ConsumerWidget {
     final notificationsAsync = ref.watch(userNotificationsProvider);
     final user = ref.watch(authProvider);
 
+    final isDialog = context.isTabletOrLarger;
     return Container(
-      height: MediaQuery.of(context).size.height * 0.78,
+      height: adaptiveModalHeight(context, phoneFactor: 0.78, maxDesktopHeight: 640),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: isDark ? const Color(0xFF141C2F) : Colors.white,
+        borderRadius: isDialog
+            ? BorderRadius.circular(24)
+            : const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
         children: [
-          // Drag Handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(2),
+          // Drag Handle (phones only)
+          if (!isDialog)
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-          ),
+            )
+          else
+            const SizedBox(height: 8),
 
           // Header
           Padding(
@@ -156,7 +163,7 @@ class NotificationCenterModal extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                            color: isDark ? const Color(0xFF23304A) : const Color(0xFFF1F5F9),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.notifications_none_rounded, size: 48, color: AppTheme.textSlate),
@@ -194,8 +201,8 @@ class NotificationCenterModal extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              border: Border(top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+              color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+              border: Border(top: BorderSide(color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0))),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -311,12 +318,12 @@ class NotificationCenterModal extends ConsumerWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: item.isRead
-                  ? (isDark ? const Color(0xFF1E293B) : Colors.white)
-                  : (isDark ? const Color(0xFF334155).withValues(alpha: 0.5) : AppTheme.primaryColor.withValues(alpha: 0.05)),
+                  ? (isDark ? const Color(0xFF141C2F) : Colors.white)
+                  : (isDark ? const Color(0xFF23304A).withValues(alpha: 0.5) : AppTheme.primaryColor.withValues(alpha: 0.05)),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: item.isRead
-                    ? (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
+                    ? (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0))
                     : primaryColor.withValues(alpha: 0.4),
                 width: item.isRead ? 1.0 : 1.5,
               ),
@@ -520,7 +527,7 @@ class _NotificationAvailabilityControls extends ConsumerWidget {
           style: ElevatedButton.styleFrom(
             backgroundColor: isConfirmed
                 ? const Color(0xFF10B981)
-                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
             foregroundColor: isConfirmed
                 ? Colors.white
                 : (isDark ? AppTheme.textLight : AppTheme.textDark),
@@ -539,7 +546,7 @@ class _NotificationAvailabilityControls extends ConsumerWidget {
           style: ElevatedButton.styleFrom(
             backgroundColor: isDeclined
                 ? const Color(0xFFEF4444)
-                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
             foregroundColor: isDeclined
                 ? Colors.white
                 : (isDark ? AppTheme.textLight : AppTheme.textDark),

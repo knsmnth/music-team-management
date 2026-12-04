@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/responsive/adaptive_modal.dart';
+import '../../../../core/responsive/responsive_breakpoints.dart';
+import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/user_avatar_view.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
@@ -32,10 +35,9 @@ class EventDetailPage extends ConsumerWidget {
 
     Map<TeamRole, List<UserProfile>> rosterCopy = Map.from(event.assignedMembers);
 
-    showModalBottomSheet(
+    showAdaptiveModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      maxDialogWidth: 600,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
@@ -45,10 +47,10 @@ class EventDetailPage extends ConsumerWidget {
               ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
+              height: adaptiveModalHeight(context, phoneFactor: 0.75, maxDesktopHeight: 640),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                color: isDark ? const Color(0xFF141C2F) : Colors.white,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
@@ -99,7 +101,7 @@ class EventDetailPage extends ConsumerWidget {
                               context: context,
                               builder: (context) {
                                 return AlertDialog(
-                                  backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                  backgroundColor: isDark ? const Color(0xFF141C2F) : Colors.white,
                                   title: Text('Select Role to Add', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
                                   content: SizedBox(
                                     width: double.maxFinite,
@@ -169,12 +171,12 @@ class EventDetailPage extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 color: hasUnavailableMember
                                     ? (isDark ? const Color(0xFF451A03).withValues(alpha: 0.4) : const Color(0xFFFEF3C7))
-                                    : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                                    : (isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC)),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: hasUnavailableMember
                                       ? const Color(0xFFF59E0B)
-                                      : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                      : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
                                   width: hasUnavailableMember ? 1.5 : 1.0,
                                 ),
                               ),
@@ -254,7 +256,7 @@ class EventDetailPage extends ConsumerWidget {
                                       context: context,
                                       builder: (context) {
                                         return AlertDialog(
-                                          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                          backgroundColor: isDark ? const Color(0xFF141C2F) : Colors.white,
                                           title: Text('Assign ${role.displayName}', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
                                           content: SizedBox(
                                             width: double.maxFinite,
@@ -436,7 +438,7 @@ class EventDetailPage extends ConsumerWidget {
                     builder: (context) {
                       final isDark = Theme.of(context).brightness == Brightness.dark;
                       return AlertDialog(
-                        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        backgroundColor: isDark ? const Color(0xFF141C2F) : Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         title: Row(
                           children: [
@@ -535,29 +537,32 @@ class EventDetailPage extends ConsumerWidget {
 
           final declinedCount = event?.declinedUserIds.length ?? 0;
 
-          return SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Event Header Card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppTheme.cardColorDark : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final gutter = ResponsiveBreakpoints.gutterForWidth(width);
+              final isSplitDetail = width >= ResponsiveBreakpoints.splitWide;
+
+              final primaryColumn = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Event Header Card
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppTheme.cardColorDark : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
+                      ),
+                      boxShadow: AppTheme.cardShadow,
                     ),
-                    boxShadow: AppTheme.cardShadow,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -664,7 +669,7 @@ class EventDetailPage extends ConsumerWidget {
                           color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                            color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Center(
@@ -707,7 +712,7 @@ class EventDetailPage extends ConsumerWidget {
                               color: isDark ? AppTheme.cardColorDark : Colors.white,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
                               ),
                               boxShadow: AppTheme.cardShadow,
                             ),
@@ -809,18 +814,26 @@ class EventDetailPage extends ConsumerWidget {
                   loading: () => const Center(child: CircularProgressIndicator()),
                   error: (_, __) => const SizedBox.shrink(),
                 ),
-                const SizedBox(height: 24),
+                ],
+              );
 
+              final rosterColumn = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 // Team Role Assignments Header & Edit Button
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Team Role Assignments',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    Expanded(
+                      child: Text(
+                        'Team Role Assignments',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                        ),
                       ),
                     ),
                     if (canEditRoster && event != null)
@@ -905,7 +918,7 @@ class EventDetailPage extends ConsumerWidget {
                         border: Border.all(
                           color: hasDeclinedMember
                               ? const Color(0xFFEF4444).withValues(alpha: 0.5)
-                              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
                         ),
                         boxShadow: AppTheme.cardShadow,
                       ),
@@ -1008,14 +1021,16 @@ class EventDetailPage extends ConsumerWidget {
                             const SizedBox(height: 10),
                             const Divider(height: 1),
                             const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 6,
                               children: [
                                 Text(
-                                  'Your Availability: ',
+                                  'Your Availability:',
                                   style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate),
                                 ),
-                                const SizedBox(width: 8),
                                 ElevatedButton.icon(
                                   onPressed: () async {
                                     final repo = ref.read(eventRepositoryProvider);
@@ -1034,7 +1049,7 @@ class EventDetailPage extends ConsumerWidget {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: isCurrentUserConfirmed
                                         ? const Color(0xFF10B981)
-                                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                        : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
                                     foregroundColor: isCurrentUserConfirmed
                                         ? Colors.white
                                         : (isDark ? AppTheme.textLight : AppTheme.textDark),
@@ -1046,7 +1061,6 @@ class EventDetailPage extends ConsumerWidget {
                                     textStyle: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
                                 ElevatedButton.icon(
                                   onPressed: () async {
                                     final repo = ref.read(eventRepositoryProvider);
@@ -1065,7 +1079,7 @@ class EventDetailPage extends ConsumerWidget {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: isCurrentUserDeclined
                                         ? const Color(0xFFEF4444)
-                                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                        : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
                                     foregroundColor: isCurrentUserDeclined
                                         ? Colors.white
                                         : (isDark ? AppTheme.textLight : AppTheme.textDark),
@@ -1089,8 +1103,36 @@ class EventDetailPage extends ConsumerWidget {
                     'No team roles assigned yet.',
                     style: GoogleFonts.plusJakartaSans(color: AppTheme.textSlate),
                   ),
-              ],
-            ),
+                ],
+              );
+
+              return SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.all(gutter),
+                child: ResponsiveCenter(
+                  maxWidth: isSplitDetail
+                      ? ResponsiveBreakpoints.maxCanvasWidth
+                      : ResponsiveBreakpoints.maxReadingWidth,
+                  child: isSplitDetail
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 6, child: primaryColumn),
+                            const SizedBox(width: 24),
+                            Expanded(flex: 5, child: rosterColumn),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            primaryColumn,
+                            const SizedBox(height: 24),
+                            rosterColumn,
+                          ],
+                        ),
+                ),
+              );
+            },
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -1113,7 +1155,7 @@ class EventDetailPage extends ConsumerWidget {
         color: isDark ? AppTheme.cardColorDark : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
         ),
         boxShadow: AppTheme.cardShadow,
       ),
