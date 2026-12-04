@@ -5,13 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/responsive/adaptive_modal.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
+import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../setlists/domain/services/youtube_metadata_service.dart';
 import '../data/repositories/song_repository_impl.dart';
 import '../domain/entities/song.dart';
 import '../domain/providers/song_library_providers.dart';
 import '../domain/services/chord_transposer.dart';
 import '../domain/services/song_artwork_helper.dart';
 import '../domain/services/song_language_helper.dart';
+import '../domain/services/song_youtube_helper.dart';
 import 'widgets/chord_pro_view.dart';
 import 'widgets/quick_chord_toolbar.dart';
 import 'widgets/song_cover_image.dart';
@@ -46,6 +51,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
   String _selectedTimeSignature = '4/4';
   int _previewTransposeOffset = 0;
   String? _selectedThumbnailUrl;
+  List<SongYoutubeLink> _youtubeLinks = [];
   final ImagePicker _imagePicker = ImagePicker();
 
   bool _isSaving = false;
@@ -76,7 +82,9 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     _ccliController = TextEditingController(text: s?.ccliNumber ?? '');
     _contentController = TextEditingController(
       text: s != null
-          ? SongLanguageHelper.stripLanguageDirective(s.content)
+          ? SongYoutubeHelper.stripYoutubeDirectives(
+              SongLanguageHelper.stripLanguageDirective(s.content),
+            )
           : '',
     );
 
@@ -86,6 +94,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
       _selectedLanguage = SongLanguageHelper.resolveLanguage(s);
       _selectedTimeSignature = s.timeSignature.isNotEmpty ? s.timeSignature : '4/4';
       _selectedThumbnailUrl = s.thumbnailUrl;
+      _youtubeLinks = SongYoutubeHelper.extractLinks(s);
     }
 
     _tabController = TabController(length: 2, vsync: this);
@@ -196,7 +205,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
               genre: _selectedGenre,
             );
 
-      final songToSave = (widget.existingSong != null)
+      final baseSong = (widget.existingSong != null)
           ? widget.existingSong!.copyWith(
               title: title,
               artist: artist,
@@ -224,6 +233,8 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
               updatedAt: now,
               isLocal: true,
             );
+
+      final songToSave = SongYoutubeHelper.withLinks(baseSong, _youtubeLinks);
 
       await repo.addSongToLibrary(songToSave);
 
@@ -271,190 +282,320 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEditing = widget.existingSong != null;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          isEditing ? 'Edit Song' : 'Create Custom Song',
-          style: GoogleFonts.plusJakartaSans(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12.0),
-            child: ElevatedButton.icon(
-              onPressed: _isSaving ? null : _saveSong,
-              icon: _isSaving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.save_rounded, size: 18),
-              label: Text(
-                'Save',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isSideBySide =
+            constraints.maxWidth >= ResponsiveBreakpoints.editorSplit;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              isEditing ? 'Edit Song' : 'Create Custom Song',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
               ),
             ),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => context.pop(),
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12.0),
+                child: ElevatedButton.icon(
+                  onPressed: _isSaving ? null : _saveSong,
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.save_rounded, size: 18),
+                  label: Text(
+                    'Save',
+                    style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            bottom: isSideBySide
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Divider(height: 1, color: AppTheme.dividerColor(context)),
+                  )
+                : TabBar(
+                    controller: _tabController,
+                    indicatorColor: AppTheme.primaryColor,
+                    labelColor: AppTheme.primaryColor,
+                    unselectedLabelColor: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                    labelStyle: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                    tabs: const [
+                      Tab(
+                        icon: Icon(Icons.edit_note_rounded, size: 20),
+                        text: 'Edit ChordPro',
+                      ),
+                      Tab(
+                        icon: Icon(Icons.preview_rounded, size: 20),
+                        text: 'Live Preview',
+                      ),
+                    ],
+                  ),
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: AppTheme.primaryColor,
-          labelColor: AppTheme.primaryColor,
-          unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-          labelStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 13),
-          tabs: const [
-            Tab(
-              icon: Icon(Icons.edit_note_rounded, size: 20),
-              text: 'Edit ChordPro',
-            ),
-            Tab(
-              icon: Icon(Icons.preview_rounded, size: 20),
-              text: 'Live Preview',
-            ),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildEditTab(isDark),
-          _buildPreviewTab(isDark),
-        ],
-      ),
+          body: isSideBySide
+              ? ResponsiveCenter(
+                  maxWidth: 1400,
+                  expandHeight: true,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceColor(context),
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: AppTheme.dividerColor(context),
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.edit_note_rounded,
+                                    size: 18,
+                                    color: AppTheme.accentColor(context),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Edit ChordPro',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.primaryTextColor(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Expanded(child: _buildEditTab(isDark)),
+                          ],
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        color: AppTheme.dividerColor(context),
+                      ),
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceColor(context),
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: AppTheme.dividerColor(context),
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.preview_rounded,
+                                    size: 18,
+                                    color: AppTheme.accentColor(context),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Live Preview',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.primaryTextColor(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Expanded(child: _buildPreviewTab(isDark)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildEditTab(isDark),
+                    _buildPreviewTab(isDark),
+                  ],
+                ),
+        );
+      },
     );
   }
 
   Widget _buildEditTab(bool isDark) {
+    final isCompactPhone = context.isCompactPhone;
+    final keyDropdown = DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: _selectedKey,
+      decoration: InputDecoration(
+        labelText: 'Key',
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      items: _musicalKeys
+          .map(
+            (k) => DropdownMenuItem(
+              value: k,
+              child: Text(k, overflow: TextOverflow.ellipsis),
+            ),
+          )
+          .toList(),
+      onChanged: (val) {
+        if (val != null) setState(() => _selectedKey = val);
+      },
+    );
+    final genreDropdown = DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: _selectedGenre,
+      decoration: InputDecoration(
+        labelText: 'Genre',
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      items: _genres
+          .map(
+            (g) => DropdownMenuItem(
+              value: g,
+              child: Text(
+                g,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (val) {
+        if (val != null) setState(() => _selectedGenre = val);
+      },
+    );
+    final languageDropdown = DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: _selectedLanguage,
+      decoration: InputDecoration(
+        labelText: 'Language',
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      items: SongLanguageHelper.languageOptions
+          .map(
+            (lang) => DropdownMenuItem(
+              value: lang,
+              child: Text(
+                lang,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (val) {
+        if (val != null) setState(() => _selectedLanguage = val);
+      },
+    );
+
     return Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
             physics: const BouncingScrollPhysics(),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Title & Artist Row
-                  TextFormField(
-                    controller: _titleController,
-                    decoration: InputDecoration(
-                      labelText: 'Song Title *',
-                      hintText: 'e.g. Walay Rason',
-                      hintStyle: AppTheme.placeholderHintStyle(context),
-                      prefixIcon: const Icon(Icons.music_note_rounded, size: 20),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            child: ResponsiveCenter(
+              maxWidth: 780,
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Title & Artist Row
+                    TextFormField(
+                      controller: _titleController,
+                      decoration: InputDecoration(
+                        labelText: 'Song Title *',
+                        hintText: 'e.g. Walay Rason',
+                        hintStyle: AppTheme.placeholderHintStyle(context),
+                        prefixIcon: const Icon(Icons.music_note_rounded, size: 20),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      validator: (v) => v == null || v.trim().isEmpty ? 'Please enter song title' : null,
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Please enter song title' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _artistController,
-                    decoration: InputDecoration(
-                      labelText: 'Artist / Author *',
-                      hintText: 'e.g. Victory Band',
-                      hintStyle: AppTheme.placeholderHintStyle(context),
-                      prefixIcon: const Icon(Icons.person_rounded, size: 20),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _artistController,
+                      decoration: InputDecoration(
+                        labelText: 'Artist / Author *',
+                        hintText: 'e.g. Victory Band',
+                        hintStyle: AppTheme.placeholderHintStyle(context),
+                        prefixIcon: const Icon(Icons.person_rounded, size: 20),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      validator: (v) => v == null || v.trim().isEmpty ? 'Please enter artist name' : null,
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Please enter artist name' : null,
-                  ),
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 14),
 
-                  // 2. Key, Genre, BPM, Time Signature Row
-                  Row(
-                    children: [
-                      // Key Dropdown
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _selectedKey,
-                          decoration: InputDecoration(
-                            labelText: 'Key',
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          items: _musicalKeys
-                              .map((k) => DropdownMenuItem(value: k, child: Text(k)))
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _selectedKey = val);
-                          },
-                        ),
+                    // 2. Key, Genre, Language (responsive wrap for compact phones)
+                    if (isCompactPhone) ...[
+                      Row(
+                        children: [
+                          Expanded(flex: 2, child: keyDropdown),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 3, child: genreDropdown),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      // Genre Dropdown
-                      Expanded(
-                        flex: 3,
-                        child: DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue: _selectedGenre,
-                          decoration: InputDecoration(
-                            labelText: 'Genre',
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          items: _genres
-                              .map(
-                                (g) => DropdownMenuItem(
-                                  value: g,
-                                  child: Text(
-                                    g,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _selectedGenre = val);
-                          },
-                        ),
+                      const SizedBox(height: 10),
+                      languageDropdown,
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(flex: 2, child: keyDropdown),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 3, child: genreDropdown),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 3, child: languageDropdown),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      // Language Dropdown
-                      Expanded(
-                        flex: 3,
-                        child: DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue: _selectedLanguage,
-                          decoration: InputDecoration(
-                            labelText: 'Language',
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          items: SongLanguageHelper.languageOptions
-                              .map(
-                                (lang) => DropdownMenuItem(
-                                  value: lang,
-                                  child: Text(
-                                    lang,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _selectedLanguage = val);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 12),
 
                   Row(
@@ -477,6 +618,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                       // Time Signature
                       Expanded(
                         child: DropdownButtonFormField<String>(
+                          isExpanded: true,
                           initialValue: _selectedTimeSignature,
                           decoration: InputDecoration(
                             labelText: 'Time',
@@ -484,7 +626,12 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                           items: _timeSignatures
-                              .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                              .map(
+                                (t) => DropdownMenuItem(
+                                  value: t,
+                                  child: Text(t, overflow: TextOverflow.ellipsis),
+                                ),
+                              )
                               .toList(),
                           onChanged: (val) {
                             if (val != null) setState(() => _selectedTimeSignature = val);
@@ -511,6 +658,10 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
 
                   // 2b. Song Cover Photo Picker Card
                   _buildCoverPhotoCard(isDark),
+                  const SizedBox(height: 12),
+
+                  // 2c. Reference YouTube Links Card
+                  _buildYoutubeLinksCard(isDark),
                   const SizedBox(height: 20),
 
                   // 3. ChordPro Lyrics & Chords Header with Paste & Font Zoom Controls
@@ -568,10 +719,10 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                          color: isDark ? const Color(0xFF141C2F) : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                            color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Row(
@@ -695,11 +846,11 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                           fontFamily: 'RobotoMono',
                         ),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                        fillColor: isDark ? const Color(0xFF141C2F) : const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide: BorderSide(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                            color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
                           ),
                         ),
                       ),
@@ -708,6 +859,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                   ),
                 ],
               ),
+            ),
             ),
           ),
         ),
@@ -749,16 +901,15 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
 
   void _openPresetCoverPicker() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet(
+    showAdaptiveModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      maxDialogWidth: 540,
       builder: (sheetContext) {
         return Container(
-          height: MediaQuery.of(context).size.height * 0.65,
+          height: adaptiveModalHeight(context, phoneFactor: 0.65, maxDesktopHeight: 580),
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            color: isDark ? const Color(0xFF141C2F) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -806,7 +957,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                           border: Border.all(
                             color: isSelected
                                 ? AppTheme.primaryColor
-                                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
                             width: isSelected ? 2.5 : 1,
                           ),
                         ),
@@ -908,10 +1059,10 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+        color: isDark ? const Color(0xFF141C2F) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
         ),
       ),
       child: Row(
@@ -920,7 +1071,9 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
             thumbnailUrl: _selectedThumbnailUrl,
             title: previewTitle,
             genre: _selectedGenre,
-            youtubeUrl: widget.existingSong?.youtubeUrl,
+            youtubeUrl: _youtubeLinks.isNotEmpty
+                ? _youtubeLinks.first.url
+                : widget.existingSong?.youtubeUrl,
             size: 56,
             borderRadius: 10,
           ),
@@ -983,168 +1136,712 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     );
   }
 
-  Widget _buildPreviewTab(bool isDark) {
-    final previewKey = ChordTransposer.transposeKey(_selectedKey, _previewTransposeOffset);
-    final rawText = _contentController.text.trim();
-    final contentToPreview = rawText.isNotEmpty
-        ? rawText
-        : 'No lyrics or chords entered yet. Tap "Edit ChordPro" to start typing.';
+  Widget _buildYoutubeLinksCard(bool isDark) {
+    final borderColor = isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0);
+    final surfaceColor = isDark ? const Color(0xFF141C2F) : const Color(0xFFF8FAFC);
 
-    return GestureDetector(
-      onScaleStart: (details) {
-        _baseFontSize = _editorFontSize;
-      },
-      onScaleUpdate: (details) {
-        if (details.pointerCount >= 2) {
-          final newSize = (_baseFontSize * details.scale).clamp(11.0, 32.0);
-          if ((newSize - _editorFontSize).abs() > 0.25) {
-            setState(() {
-              _editorFontSize = newSize;
-            });
-          }
-        }
-      },
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header info
-            Text(
-              _titleController.text.isNotEmpty ? _titleController.text : 'Untitled Song',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.ondemand_video_rounded,
+                size: 18,
+                color: Color(0xFFEF4444),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              _artistController.text.isNotEmpty ? _artistController.text : 'Unknown Artist',
-              style: TextStyle(
-                fontSize: 14,
-                color: (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)).withValues(alpha: 0.6),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                Chip(label: Text('Original Key: $_selectedKey', style: const TextStyle(fontSize: 12))),
-                Chip(label: Text(_selectedGenre, style: const TextStyle(fontSize: 12))),
-                if (_bpmController.text.isNotEmpty)
-                  Chip(label: Text('${_bpmController.text} BPM', style: const TextStyle(fontSize: 12))),
-                Chip(label: Text('$_selectedTimeSignature Time', style: const TextStyle(fontSize: 12))),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Transposer Test Bar in Live Preview
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Preview Transposition',
-                        style: TextStyle(
-                          fontSize: 13,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Reference YouTube Links',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.bold,
-                          color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
+                          fontSize: 13,
+                          color: isDark ? AppTheme.textLight : AppTheme.textDark,
                         ),
                       ),
+                    ),
+                    if (_youtubeLinks.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${_youtubeLinks.length}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFEF4444),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: _openAddYoutubeLinkModal,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.add_rounded,
+                        size: 14,
+                        color: AppTheme.primaryColor,
+                      ),
+                      const SizedBox(width: 3),
                       Text(
-                        _previewTransposeOffset == 0
-                            ? 'Key: $_selectedKey'
-                            : 'Shifted ${_previewTransposeOffset > 0 ? "+$_previewTransposeOffset" : _previewTransposeOffset} semitones',
-                        style: const TextStyle(
+                        'Add Link',
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
-                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryColor,
                         ),
                       ),
                     ],
                   ),
-                  Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
-                        onPressed: () {
-                          setState(() {
-                            _previewTransposeOffset = (_previewTransposeOffset - 1).clamp(-11, 11);
-                          });
-                        },
+                ),
+              ),
+            ],
+          ),
+          if (_youtubeLinks.isEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Add YouTube links here — they auto-sync to Setlist Builder when this song is picked.',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                color: AppTheme.textSlate,
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 10),
+            Column(
+              children: _youtubeLinks.asMap().entries.map((entry) {
+                final index = entry.key;
+                final link = entry.value;
+                return Padding(
+                  padding: EdgeInsets.only(bottom: index == _youtubeLinks.length - 1 ? 0 : 8),
+                  child: InkWell(
+                    onTap: () => YoutubeMetadataService.openVideo(link.url),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF0B1120) : Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: borderColor),
                       ),
-                      Container(
-                        constraints: const BoxConstraints(minWidth: 36),
-                        alignment: Alignment.center,
-                        child: Text(
-                          previewKey,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryColor,
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: SizedBox(
+                              width: 56,
+                              height: 36,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (link.thumbnailUrl != null)
+                                    Image.network(
+                                      link.thumbnailUrl!,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        color: const Color(0xFF0F172A),
+                                        child: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          color: Color(0xFFEF4444),
+                                          size: 20,
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    Container(
+                                      color: const Color(0xFF0F172A),
+                                      child: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        color: Color(0xFFEF4444),
+                                        size: 20,
+                                      ),
+                                    ),
+                                  Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.55),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  link.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  link.url,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    color: AppTheme.textSlate,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: AppTheme.textSlate,
+                            ),
+                            tooltip: 'Remove YouTube link',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            onPressed: () {
+                              setState(() {
+                                _youtubeLinks = List<SongYoutubeLink>.from(_youtubeLinks)
+                                  ..removeAt(index);
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _openAddYoutubeLinkModal() {
+    final urlController = TextEditingController();
+    final titleController = TextEditingController();
+    bool isFetching = false;
+    String? errorText;
+    String? previewVideoId;
+
+    showAdaptiveModalSheet(
+      context: context,
+      maxDialogWidth: 520,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (modalContext, setModalState) {
+            final isDark = Theme.of(modalContext).brightness == Brightness.dark;
+            final bottomInset = MediaQuery.of(modalContext).viewInsets.bottom;
+
+            return Container(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset + 20),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF141C2F) : Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.ondemand_video_rounded,
+                            color: Color(0xFFEF4444),
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Add YouTube Reference Link',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(sheetContext),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: urlController,
+                      autofocus: true,
+                      onChanged: (val) {
+                        setModalState(() {
+                          errorText = null;
+                          previewVideoId = SongYoutubeHelper.extractVideoId(val);
+                        });
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'YouTube URL *',
+                        hintText: 'https://youtu.be/... or youtube.com/watch?v=...',
+                        hintStyle: AppTheme.placeholderHintStyle(context),
+                        prefixIcon: const Icon(Icons.link_rounded, size: 18),
+                        errorText: errorText,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    if (previewVideoId != null) ...[
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: Image.network(
+                            YoutubeMetadataService.getThumbnailUrl(previewVideoId!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: const Color(0xFF0F172A),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.ondemand_video_rounded,
+                                color: Color(0xFFEF4444),
+                                size: 32,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-                        onPressed: () {
-                          setState(() {
-                            _previewTransposeOffset = (_previewTransposeOffset + 1).clamp(-11, 11);
-                          });
-                        },
-                      ),
-                      if (_previewTransposeOffset != 0)
-                        IconButton(
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          tooltip: 'Reset',
-                          onPressed: () {
-                            setState(() {
-                              _previewTransposeOffset = 0;
-                            });
-                          },
-                        ),
                     ],
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: titleController,
+                      decoration: InputDecoration(
+                        labelText: 'Title (Optional)',
+                        hintText: 'e.g. Official Live, Key of G Guide',
+                        hintStyle: AppTheme.placeholderHintStyle(context),
+                        prefixIcon: const Icon(Icons.title_rounded, size: 18),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isFetching ? null : () => Navigator.pop(sheetContext),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: Text(
+                              'Cancel',
+                              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: isFetching
+                                ? null
+                                : () async {
+                                    final rawUrl = urlController.text.trim();
+                                    if (rawUrl.isEmpty) {
+                                      setModalState(() => errorText = 'Please enter a YouTube URL');
+                                      return;
+                                    }
+                                    final videoId = SongYoutubeHelper.extractVideoId(rawUrl);
+                                    final parsedUri = Uri.tryParse(rawUrl);
+                                    if (videoId == null &&
+                                        (parsedUri == null || !parsedUri.hasScheme)) {
+                                      setModalState(
+                                        () => errorText = 'Please enter a valid YouTube link',
+                                      );
+                                      return;
+                                    }
+
+                                    setModalState(() => isFetching = true);
+                                    final customTitle = titleController.text.trim();
+                                    final fallbackTitle = _titleController.text.trim().isNotEmpty
+                                        ? _titleController.text.trim()
+                                        : 'YouTube Reference';
+                                    final resolvedTitle = customTitle.isNotEmpty
+                                        ? customTitle
+                                        : await YoutubeMetadataService.fetchVideoTitle(
+                                            rawUrl,
+                                            defaultTitle: fallbackTitle,
+                                          );
+
+                                    final newLink = SongYoutubeHelper.fromRawUrl(
+                                      rawUrl,
+                                      title: resolvedTitle,
+                                      fallbackTitle: fallbackTitle,
+                                    );
+
+                                    if (!mounted) return;
+                                    setState(() {
+                                      final exists = _youtubeLinks.any(
+                                        (l) => l.dedupeKey == newLink.dedupeKey,
+                                      );
+                                      if (!exists) {
+                                        _youtubeLinks = [..._youtubeLinks, newLink];
+                                      }
+                                    });
+                                    if (sheetContext.mounted) {
+                                      Navigator.pop(sheetContext);
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primaryColor,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: isFetching
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    'Add Link',
+                                    style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPreviewTab(bool isDark) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        _titleController,
+        _artistController,
+        _bpmController,
+        _contentController,
+      ]),
+      builder: (context, _) {
+        final previewKey =
+            ChordTransposer.transposeKey(_selectedKey, _previewTransposeOffset);
+        final rawText = _contentController.text.trim();
+        final contentToPreview = rawText.isNotEmpty
+            ? rawText
+            : 'No lyrics or chords entered yet. Tap "Edit ChordPro" to start typing.';
+
+        return GestureDetector(
+          onScaleStart: (details) {
+            _baseFontSize = _editorFontSize;
+          },
+          onScaleUpdate: (details) {
+            if (details.pointerCount >= 2) {
+              final newSize = (_baseFontSize * details.scale).clamp(11.0, 32.0);
+              if ((newSize - _editorFontSize).abs() > 0.25) {
+                setState(() {
+                  _editorFontSize = newSize;
+                });
+              }
+            }
+          },
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            physics: const BouncingScrollPhysics(),
+            child: ResponsiveCenter(
+              maxWidth: 780,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header info
+                  Text(
+                    _titleController.text.isNotEmpty
+                        ? _titleController.text
+                        : 'Untitled Song',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _artistController.text.isNotEmpty
+                        ? _artistController.text
+                        : 'Unknown Artist',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))
+                          .withValues(alpha: 0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Chip(
+                        label: Text(
+                          'Original Key: $_selectedKey',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Chip(
+                        label: Text(
+                          _selectedGenre,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      if (_bpmController.text.isNotEmpty)
+                        Chip(
+                          label: Text(
+                            '${_bpmController.text} BPM',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      Chip(
+                        label: Text(
+                          '$_selectedTimeSignature Time',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Transposer Test Bar in Live Preview
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF141C2F)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF23304A)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Preview Transposition',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? AppTheme.textLight
+                                      : const Color(0xFF0F172A),
+                                ),
+                              ),
+                              Text(
+                                _previewTransposeOffset == 0
+                                    ? 'Key: $_selectedKey'
+                                    : 'Shifted ${_previewTransposeOffset > 0 ? "+$_previewTransposeOffset" : _previewTransposeOffset} semitones',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(
+                                Icons.remove_circle_outline_rounded,
+                                size: 20,
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                setState(() {
+                                  _previewTransposeOffset =
+                                      (_previewTransposeOffset - 1)
+                                          .clamp(-11, 11);
+                                });
+                              },
+                            ),
+                            Container(
+                              constraints: const BoxConstraints(minWidth: 30),
+                              alignment: Alignment.center,
+                              child: Text(
+                                previewKey,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.primaryColor,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.add_circle_outline_rounded,
+                                size: 20,
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                setState(() {
+                                  _previewTransposeOffset =
+                                      (_previewTransposeOffset + 1)
+                                          .clamp(-11, 11);
+                                });
+                              },
+                            ),
+                            if (_previewTransposeOffset != 0)
+                              IconButton(
+                                icon: const Icon(Icons.refresh_rounded, size: 18),
+                                constraints: const BoxConstraints(
+                                  minWidth: 34,
+                                  minHeight: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                tooltip: 'Reset',
+                                onPressed: () {
+                                  setState(() {
+                                    _previewTransposeOffset = 0;
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Live ChordPro Rendering Container
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF141C2F)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF23304A)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: ChordProView(
+                      content: contentToPreview,
+                      originalKey: _selectedKey,
+                      transposeOffset: _previewTransposeOffset,
+                      fontSize: _editorFontSize,
+                      autoGenerateChords: false,
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-
-            // Live ChordPro Rendering Container
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
-              child: ChordProView(
-                content: contentToPreview,
-                originalKey: _selectedKey,
-                transposeOffset: _previewTransposeOffset,
-                fontSize: _editorFontSize,
-                autoGenerateChords: false,
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1234,10 +1931,10 @@ class _CoverActionChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : Colors.white,
+          color: isDark ? const Color(0xFF0B1120) : Colors.white,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+            color: isDark ? const Color(0xFF23304A) : const Color(0xFFCBD5E1),
           ),
         ),
         child: Row(

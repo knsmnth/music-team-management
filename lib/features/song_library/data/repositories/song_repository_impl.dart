@@ -4,6 +4,7 @@ import '../../../../core/config/supabase_config.dart';
 import '../../../../core/utils/uuid_helper.dart';
 import '../../domain/entities/song.dart';
 import '../../domain/services/song_artwork_helper.dart';
+import '../../domain/services/song_youtube_helper.dart';
 import '../datasources/local_song_data_source.dart';
 import '../datasources/music_metadata_remote_data_source.dart';
 import '../datasources/supabase_song_data_source.dart';
@@ -17,7 +18,9 @@ abstract class SongRepository {
     int page = 1,
     int limit = 20,
     String? startsWith,
+    String? language,
   });
+  Map<String, int> getOnlineCatalogLanguageCounts({String query = ''});
   Future<Song> addSongToLibrary(Song song);
   Future<void> removeSongFromLibrary(String songId);
   Future<void> removeSongFromLibraryBySong(Song song);
@@ -199,20 +202,34 @@ class SongRepositoryImpl implements SongRepository {
     int page = 1,
     int limit = 20,
     String? startsWith,
+    String? language,
   }) async {
     final models = await musicMetadataRemoteDataSource.searchOnlineSongs(
       query,
       page: page,
       limit: limit,
       startsWith: startsWith,
+      language: language,
     );
     final localSongs = await localDataSource.getAllSongs();
-    final localTitles = localSongs.map((s) => s.title.toLowerCase().trim()).toSet();
 
     return models.map((model) {
-      final inLibrary = localTitles.contains(model.title.toLowerCase().trim());
-      return model.copyWith(isLocal: inLibrary);
+      final localMatch = SongYoutubeHelper.findLibraryMatch(model, localSongs);
+      final inLibrary = localMatch != null;
+      var resolved = model.copyWith(isLocal: inLibrary);
+      if (localMatch != null) {
+        final localLinks = SongYoutubeHelper.extractLinks(localMatch);
+        if (localLinks.isNotEmpty) {
+          resolved = SongYoutubeHelper.withLinks(resolved, localLinks);
+        }
+      }
+      return resolved;
     }).toList();
+  }
+
+  @override
+  Map<String, int> getOnlineCatalogLanguageCounts({String query = ''}) {
+    return musicMetadataRemoteDataSource.getCuratedLanguageCounts(query: query);
   }
 
   @override

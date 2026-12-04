@@ -94,12 +94,12 @@ class _AlphabetScrollIndexerState extends State<AlphabetScrollIndexer> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF1E293B).withValues(alpha: 0.75)
+                      ? const Color(0xFF141C2F).withValues(alpha: 0.75)
                       : Colors.white.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF334155).withValues(alpha: 0.5)
+                        ? const Color(0xFF23304A).withValues(alpha: 0.5)
                         : const Color(0xFFE2E8F0).withValues(alpha: 0.8),
                   ),
                   boxShadow: [

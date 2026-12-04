@@ -38,7 +38,7 @@ final filteredSongsProvider = FutureProvider<List<Song>>((ref) async {
   final isOnline = ref.watch(isOnlineSearchProvider);
 
   if (isOnline) {
-    return await repository.searchOnlineCatalog(query);
+    return await repository.searchOnlineCatalog(query, language: language);
   }
 
   final allSongs = await ref.watch(allSongsProvider.future);
@@ -98,6 +98,7 @@ class OnlineSongsPaginationState {
   final bool isLoadingMore;
   final String? selectedLetter;
   final String searchQuery;
+  final String selectedLanguage;
   final String? errorMessage;
 
   const OnlineSongsPaginationState({
@@ -108,6 +109,7 @@ class OnlineSongsPaginationState {
     this.isLoadingMore = false,
     this.selectedLetter,
     this.searchQuery = '',
+    this.selectedLanguage = 'All',
     this.errorMessage,
   });
 
@@ -119,6 +121,7 @@ class OnlineSongsPaginationState {
     bool? isLoadingMore,
     String? selectedLetter,
     String? searchQuery,
+    String? selectedLanguage,
     String? errorMessage,
   }) {
     return OnlineSongsPaginationState(
@@ -131,39 +134,52 @@ class OnlineSongsPaginationState {
           ? (selectedLetter.isEmpty ? null : selectedLetter)
           : this.selectedLetter,
       searchQuery: searchQuery ?? this.searchQuery,
+      selectedLanguage: selectedLanguage ?? this.selectedLanguage,
       errorMessage: errorMessage,
     );
   }
 }
 
-/// StateNotifier handling debounced searching, infinite scrolling, and A-Z alphabet filtering
+/// StateNotifier handling debounced searching, language filtering, infinite scrolling, and A-Z indexing
 class OnlineSongsPaginationNotifier extends StateNotifier<OnlineSongsPaginationState> {
   final SongRepository repository;
 
-  OnlineSongsPaginationNotifier(this.repository) : super(const OnlineSongsPaginationState()) {
-    fetchFirstPage();
+  OnlineSongsPaginationNotifier(
+    this.repository, {
+    String initialLanguage = 'All',
+    String initialQuery = '',
+  }) : super(
+          OnlineSongsPaginationState(
+            selectedLanguage: initialLanguage,
+            searchQuery: initialQuery,
+          ),
+        ) {
+    fetchFirstPage(query: initialQuery, language: initialLanguage);
   }
 
-  Future<void> fetchFirstPage({String? query}) async {
+  Future<void> fetchFirstPage({String? query, String? language}) async {
     final effectiveQuery = query ?? state.searchQuery;
+    final effectiveLanguage = language ?? state.selectedLanguage;
 
     state = state.copyWith(
       isLoadingFirstPage: true,
       errorMessage: null,
       searchQuery: effectiveQuery,
+      selectedLanguage: effectiveLanguage,
     );
 
     try {
       final results = await repository.searchOnlineCatalog(
         effectiveQuery,
         page: 1,
-        limit: 50,
+        limit: 60,
+        language: effectiveLanguage,
       );
 
       state = state.copyWith(
         songs: results,
         currentPage: 1,
-        hasMore: results.length >= 50,
+        hasMore: results.length >= 60,
         isLoadingFirstPage: false,
       );
     } catch (e) {
@@ -186,7 +202,8 @@ class OnlineSongsPaginationNotifier extends StateNotifier<OnlineSongsPaginationS
       final newResults = await repository.searchOnlineCatalog(
         state.searchQuery,
         page: nextPage,
-        limit: 50,
+        limit: 60,
+        language: state.selectedLanguage,
       );
 
       final existingKeys = state.songs
@@ -199,7 +216,7 @@ class OnlineSongsPaginationNotifier extends StateNotifier<OnlineSongsPaginationS
       state = state.copyWith(
         songs: [...state.songs, ...deduplicatedNew],
         currentPage: nextPage,
-        hasMore: newResults.length >= 50,
+        hasMore: newResults.length >= 60,
         isLoadingMore: false,
       );
     } catch (e) {
@@ -214,8 +231,12 @@ class OnlineSongsPaginationNotifier extends StateNotifier<OnlineSongsPaginationS
     state = state.copyWith(selectedLetter: letter);
   }
 
-  void setSearchQuery(String query) {
-    fetchFirstPage(query: query);
+  void setSearchQuery(String query, {String? language}) {
+    fetchFirstPage(query: query, language: language);
+  }
+
+  void setLanguage(String language) {
+    fetchFirstPage(language: language);
   }
 
   Future<void> refresh() async {
@@ -227,5 +248,65 @@ final onlineSongsPaginationProvider =
     StateNotifierProvider<OnlineSongsPaginationNotifier, OnlineSongsPaginationState>((ref) {
   ref.watch(libraryRefreshTriggerProvider);
   final repository = ref.watch(songRepositoryProvider);
-  return OnlineSongsPaginationNotifier(repository);
+  final initialLanguage = ref.read(selectedLanguageProvider);
+  final initialQuery = ref.read(searchQueryProvider);
+  return OnlineSongsPaginationNotifier(
+    repository,
+    initialLanguage: initialLanguage,
+    initialQuery: initialQuery,
+  );
+});
+
+/// Live song counts per language in the user's Local Library (respecting current search query)
+final localLanguageCountsProvider = Provider<Map<String, int>>((ref) {
+  final songs = ref.watch(allSongsProvider).value ?? const <Song>[];
+  final query = ref.watch(searchQueryProvider).trim().toLowerCase();
+
+  final counts = <String, int>{
+    'All': 0,
+    SongLanguageHelper.tagalog: 0,
+    SongLanguageHelper.bisaya: 0,
+    SongLanguageHelper.english: 0,
+  };
+
+  for (final song in songs) {
+    final matchesQuery = query.isEmpty ||
+        song.title.toLowerCase().contains(query) ||
+        song.artist.toLowerCase().contains(query) ||
+        (song.genre != null && song.genre!.toLowerCase().contains(query));
+    if (!matchesQuery) continue;
+
+    counts['All'] = (counts['All'] ?? 0) + 1;
+    final lang = SongLanguageHelper.resolveLanguage(song);
+    counts[lang] = (counts[lang] ?? 0) + 1;
+  }
+
+  return counts;
+});
+
+/// Live song counts per language for Online Search (curated catalog + active search results)
+final onlineLanguageCountsProvider = Provider<Map<String, int>>((ref) {
+  final repository = ref.watch(songRepositoryProvider);
+  final query = ref.watch(searchQueryProvider);
+  final paginationState = ref.watch(onlineSongsPaginationProvider);
+
+  final counts = Map<String, int>.from(
+    repository.getOnlineCatalogLanguageCounts(query: query),
+  );
+
+  // If live LRCLIB results expanded the currently selected language count, reflect that
+  final activeLang = paginationState.selectedLanguage;
+  if (!paginationState.isLoadingFirstPage && paginationState.songs.isNotEmpty) {
+    if (activeLang == 'All') {
+      if (paginationState.songs.length > (counts['All'] ?? 0)) {
+        counts['All'] = paginationState.songs.length;
+      }
+    } else if (paginationState.songs.length > (counts[activeLang] ?? 0)) {
+      final delta = paginationState.songs.length - (counts[activeLang] ?? 0);
+      counts[activeLang] = paginationState.songs.length;
+      counts['All'] = (counts['All'] ?? 0) + delta;
+    }
+  }
+
+  return counts;
 });

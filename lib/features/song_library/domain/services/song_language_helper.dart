@@ -30,6 +30,7 @@ class SongLanguageHelper {
 
   static const List<String> _bisayaMarkers = [
     'walay rason',
+    'walay makalabaw',
     'walay',
     'ginoo',
     'kanimo',
@@ -47,29 +48,60 @@ class SongLanguageHelper {
     'gisaligan',
     'gugma mo',
     'gugma',
+    'pagkaanindot',
+    'takus ka',
+    'takus',
+    'himayaon',
+    'himaya',
+    'kusog',
+    'pasalamat',
+    'grasya',
+    'labaw sa tanan',
+    'ikaw ang',
+    'ikaw lamang',
     'victory band',
+    'jerome suson',
+    'bisaya worship',
+    'bisaya praise',
     'bisaya',
     'cebuano',
+    'visayan',
   ];
 
   static const List<String> _tagalogMarkers = [
     'lilim',
     'panginoon',
     'diyos',
+    'dios',
     'hesus',
     'puso',
     'buhay',
     'papuri',
+    'pupurihin',
     'salamat',
     'walang hanggan',
     'dakila',
+    'dakilang',
+    'katapatan',
     'tapat',
     'kaluwalhatian',
     'pag-ibig',
     'pag-asa',
+    'banal',
+    'tahanan',
+    'biyaya',
+    'sukdulang',
+    'karapat-dapat',
+    'presensya',
+    'kasama natin',
+    'kay buti',
+    'sa akin',
     'sa lilim mo',
     'victory worship',
     'musikatha',
+    'papuri singers',
+    'faithmusic manila',
+    'rommel guevara',
     'malayang pilipino',
     'tagalog',
     'filipino',
@@ -114,6 +146,14 @@ class SongLanguageHelper {
     if (tagalogScore > 0) return tagalog;
     if (bisayaScore > 0) return bisaya;
     return english;
+  }
+
+  /// Returns true when [song] matches [languageFilter] ('All', null, or empty matches all).
+  static bool matchesLanguage(Song song, String? languageFilter) {
+    final clean = languageFilter?.trim() ?? '';
+    if (clean.isEmpty || clean.toLowerCase() == 'all') return true;
+    final target = normalizeLanguage(clean) ?? clean;
+    return resolveLanguage(song).toLowerCase() == target.toLowerCase();
   }
 
   static int _countMarkerHits(String haystack, List<String> markers) {

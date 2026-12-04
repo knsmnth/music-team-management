@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:worship_management/features/setlists/domain/entities/setlist.dart';
 import 'package:worship_management/features/setlists/domain/services/youtube_metadata_service.dart';
 import 'package:worship_management/features/song_library/data/datasources/music_metadata_remote_data_source.dart';
+import 'package:worship_management/features/song_library/domain/services/song_language_helper.dart';
 import 'package:dio/dio.dart';
 
 void main() {
@@ -116,6 +117,70 @@ void main() {
       for (final song in page2) {
         expect(page1Ids.contains(song.id), isFalse);
       }
+    });
+
+    test('searchOnlineSongs returns rich curated songs for Tagalog, Bisaya, and English categories', () async {
+      final tagalogSongs = await remoteDataSource.searchOnlineSongs(
+        '',
+        page: 1,
+        limit: 50,
+        language: SongLanguageHelper.tagalog,
+      );
+      expect(tagalogSongs.length, greaterThanOrEqualTo(12));
+      for (final song in tagalogSongs) {
+        expect(SongLanguageHelper.resolveLanguage(song), equals(SongLanguageHelper.tagalog));
+      }
+
+      final bisayaSongs = await remoteDataSource.searchOnlineSongs(
+        '',
+        page: 1,
+        limit: 50,
+        language: SongLanguageHelper.bisaya,
+      );
+      expect(bisayaSongs.length, greaterThanOrEqualTo(12));
+      for (final song in bisayaSongs) {
+        expect(SongLanguageHelper.resolveLanguage(song), equals(SongLanguageHelper.bisaya));
+      }
+
+      final englishSongs = await remoteDataSource.searchOnlineSongs(
+        '',
+        page: 1,
+        limit: 50,
+        language: SongLanguageHelper.english,
+      );
+      expect(englishSongs.length, greaterThanOrEqualTo(25));
+      for (final song in englishSongs) {
+        expect(SongLanguageHelper.resolveLanguage(song), equals(SongLanguageHelper.english));
+      }
+
+      final counts = remoteDataSource.getCuratedLanguageCounts();
+      expect(counts[SongLanguageHelper.tagalog], equals(tagalogSongs.length));
+      expect(counts[SongLanguageHelper.bisaya], equals(bisayaSongs.length));
+      expect(counts[SongLanguageHelper.english], equals(englishSongs.length));
+      expect(
+        counts['All'],
+        equals(tagalogSongs.length + bisayaSongs.length + englishSongs.length),
+      );
+    });
+
+    test('searchOnlineSongs finds specific Tagalog, Bisaya, and English titles when searching', () async {
+      final lilim = await remoteDataSource.searchOnlineSongs(
+        'Lilim',
+        language: SongLanguageHelper.tagalog,
+      );
+      expect(lilim.any((s) => s.title == 'Lilim'), isTrue);
+
+      final walayRason = await remoteDataSource.searchOnlineSongs(
+        'Walay Rason',
+        language: SongLanguageHelper.bisaya,
+      );
+      expect(walayRason.any((s) => s.title == 'Walay Rason'), isTrue);
+
+      final wayMaker = await remoteDataSource.searchOnlineSongs(
+        'Way Maker',
+        language: SongLanguageHelper.english,
+      );
+      expect(wayMaker.any((s) => s.title == 'Way Maker'), isTrue);
     });
   });
 }

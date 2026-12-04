@@ -51,11 +51,20 @@ class _FakeMusicMetadataRemoteDataSource implements MusicMetadataRemoteDataSourc
   Future<SongModel?> fetchSongDetails(String title, String artist) async => null;
 
   @override
+  Map<String, int> getCuratedLanguageCounts({String query = ''}) => const {
+        'All': 0,
+        'Tagalog': 0,
+        'Bisaya': 0,
+        'English': 0,
+      };
+
+  @override
   Future<List<SongModel>> searchOnlineSongs(
     String query, {
     int page = 1,
     int limit = 20,
     String? startsWith,
+    String? language,
   }) async =>
       [];
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../domain/services/chord_transposer.dart';
 import '../../domain/services/song_artwork_helper.dart';
+import '../../domain/services/song_language_helper.dart';
 import '../models/song_model.dart';
 
 abstract class MusicMetadataRemoteDataSource {
@@ -11,8 +12,10 @@ abstract class MusicMetadataRemoteDataSource {
     int page = 1,
     int limit = 20,
     String? startsWith,
+    String? language,
   });
   Future<SongModel?> fetchSongDetails(String title, String artist);
+  Map<String, int> getCuratedLanguageCounts({String query = ''});
 }
 
 class MusicMetadataRemoteDataSourceImpl implements MusicMetadataRemoteDataSource {
@@ -80,7 +83,7 @@ Above [A]all''',
       id: 'online_curated_a02',
       title: 'Agnus Dei',
       artist: 'Michael W. Smith',
-      originalKey: 'Worship',
+      originalKey: 'A',
       bpm: 68,
       timeSignature: '4/4',
       genre: 'Worship',
@@ -944,7 +947,558 @@ The [C]Darling of [G/B]Heaven crucified, [Am7]worthy [D]is the [G]Lamb''',
       ccliNumber: '6428450',
       thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
     ),
+
+    // =========================================================================
+    // TAGALOG WORSHIP CATALOG (12 Beloved Filipino Worship Songs)
+    // =========================================================================
+    SongModel(
+      id: 'online_curated_tl_01',
+      title: 'Banal Mong Tahanan',
+      artist: 'Musikatha',
+      originalKey: 'G',
+      bpm: 66,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Banal Mong Tahanan}
+{artist: Musikatha}
+{key: G}
+
+[Verse]
+Ang [G]puso ko'y dinu[Bm]dulog sa [C]Iyo
+Nagpa[Am]pakumbaba, nagsusuma[D]mo
+[G]Paging dapating [Bm]Mo ikaw ay [C]mamasdan
+[Am]Makaniig Ka at sa [D]Iyo ay pumisan
+
+[Chorus]
+Loobin [G]Mong ang buhay ko'y maging [Bm]banal Mong tahanan
+Luk[C]lukan ng Iyong wagas na pag[D]sinta
+Daluyan [G]ng walang hanggang mga [Bm]papuri't pagsamba
+Magha[C]ri Ka O Diyos nga[D]yon at kailan[G]man''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_02',
+      title: 'Dakilang Katapatan',
+      artist: 'Papuri Singers / Arnel de Pano',
+      originalKey: 'C',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Dakilang Katapatan}
+{artist: Papuri Singers}
+{key: C}
+
+[Verse]
+Sadyang kay [C]buti ng ating [Em]Panginoon
+Magta[F]tatapat sa habang pana[G]hon
+Maging sa [C]kabila ng ating [Em]pagkukulang
+Bi[F]yaya Niya'y patuloy na la[G]an
+
+[Chorus]
+Dakila [C]Ka, O [Em]Diyos, tapat Ka [F]ngang tunay
+Magmu[Dm]la pa sa ugat ng a[G]ming lahi
+Mundo'y magu[C]naw man, maaasa[Em]han Kang lagi
+Maging hang[F]gang wakas nitong bu[G]hay, Kaya O [C]Diyos Kita'y laging pupurihin''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_03',
+      title: 'Diyos Ay Pag-Ibig',
+      artist: 'Papuri Singers',
+      originalKey: 'G',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Diyos Ay Pag-Ibig}
+{artist: Papuri Singers}
+{key: G}
+
+[Verse]
+Pag-i[G]big ang siyang pumukaw
+Sa [Em]ating puso at kaluluwa
+Ang siyang nag[C]dulot sa ating buhay
+Ng gin[Am]tong aral at pag-a[D]sa
+
+[Chorus]
+Sikapin [G]sa ating pagsuyo
+Ating i[Em]kalat sa buong mundo
+Pag-ibig [C]ni Hesus ang siyang suma[Am]kop
+Sa ba[D]wat pusong uhaw sa pagsu[G]yo''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_04',
+      title: 'Ikaw Ang Lahat Sa Akin',
+      artist: 'Faithmusic Manila',
+      originalKey: 'D',
+      bpm: 70,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Ikaw Ang Lahat Sa Akin}
+{artist: Faithmusic Manila}
+{key: D}
+
+[Chorus]
+Ikaw [D]ang lahat sa [A/C#]akin
+Ikaw [Bm]ang kalakasan [G]ko
+Sa ba[D]wat araw ng aking [A]buhay
+Pupu[G]rihin at sasambahin [A]Kita, O [D]Diyos''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_05',
+      title: 'Karapat-dapat',
+      artist: 'Victory Worship',
+      originalKey: 'E',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Karapat-dapat}
+{artist: Victory Worship}
+{key: E}
+
+[Chorus]
+Karapat-[E]dapat Kang sambahin
+Karapat-[B]dapat Kang purihin
+[C#m]Panginoon ng lahat ng [A]nilalang
+Ita[E]taas ang Iyong [B]ngalan
+Magpakailan[A]man''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_06',
+      title: 'Kasama Natin Ang Diyos',
+      artist: 'Musikatha',
+      originalKey: 'D',
+      bpm: 118,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{language: Tagalog}
+{title: Kasama Natin Ang Diyos}
+{artist: Musikatha}
+{key: D}
+
+[Chorus]
+Kasa[D]ma natin ang Diyos, hindi [G]ako mangangamba
+Hindi [Bm]ako mababalisa, kasa[A]ma natin ang Diyos
+Kasa[D]ma natin ang Diyos, hindi [G]ako malulungkot
+Hindi [Bm]ako matatakot, kasa[A]ma natin ang [D]Diyos''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_07',
+      title: 'Kay Buti-Buti Mo Panginoon',
+      artist: 'Pastor Boy Baldomaro',
+      originalKey: 'C',
+      bpm: 74,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Kay Buti-Buti Mo Panginoon}
+{artist: Pastor Boy Baldomaro}
+{key: C}
+
+[Verse]
+Kay buti-[C]buti Mo, [Em]Panginoon
+Sa lahat ng [F]oras, sa bawat [G]araw
+Ika'y [C]laging tapat kung [Em]magmahal
+Ang Iyong ka[F]awaan ay magpawalang [G]hanggan
+
+[Chorus]
+Pinu[F]puri, sina[G]samba Kita
+Dakilang [Em]Diyos at Pangino[Am]on
+Tunay [Dm]ngang Ika'y walang katu[G]lad
+Tunay [Dm]ngang Ika'y di nagba[G]bago
+Mabuting [F]Diyos na sa [G]ami'y nagmama[C]hal''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1445307806294-bff7f67ff225?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_08',
+      title: 'Lilim',
+      artist: 'Victory Worship',
+      originalKey: 'C',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Lilim}
+{artist: Victory Worship}
+{key: C}
+
+[Verse]
+Pangi[C]noon ang nais ko
+Kaganda[F]han Mo ay pagmasdan
+Ang pag-[Am]ibig Mo sa buhay ko
+Ay hin[G]di magbabago
+
+[Chorus]
+Sa [C]lilim Mo ako'y magpapahinga
+Sa piling [F]Mo'y walang pangangamba
+Ikaw [Am]ang Diyos na laging tapat
+Sa bu[G]hay ko'y sapat na [C]sapat''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_09',
+      title: 'Pupurihin Ka Sa Awit',
+      artist: 'Musikatha',
+      originalKey: 'G',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Pupurihin Ka Sa Awit}
+{artist: Musikatha}
+{key: G}
+
+[Chorus]
+Pupuri[G]hin Ka sa awit, itata[C]as ang aking tinig
+Ita[Am]tanghal sa buhay ko'y tanging [D]Ikaw, O Diyos
+Higit pa [G]sa kalangitan ang Iyong ka[C]luwalhatian
+Kada[Am]kilaan Mo'y di mapapanta[D]yan, O [G]Diyos''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_10',
+      title: 'Sa Presensya Mo',
+      artist: 'Rommel Guevara',
+      originalKey: 'D',
+      bpm: 66,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Sa Presensya Mo}
+{artist: Rommel Guevara}
+{key: D}
+
+[Chorus]
+Sa presen[D]sya Mo'y may kagalakan
+Sa presen[G]sya Mo'y may kapayapaan
+Sa presen[Bm]sya Mo'y nararanasan
+Ang wagas na pag-[A]ibig Mo, Pangi[D]noon''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_11',
+      title: 'Sukdulang Biyaya',
+      artist: 'Musikatha',
+      originalKey: 'A',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Grace',
+      content: '''{language: Tagalog}
+{title: Sukdulang Biyaya}
+{artist: Musikatha}
+{key: A}
+
+[Chorus]
+Buhay [A]ko'y inalay Mo sa krus ng Kal[D]baryo
+Dugo [F#m]Mo ang naghugas sa kasala[E]nan ko
+Sukdu[A]lang biyaya, walang hanggang pag-[D]ibig
+Salamat [Bm]Panginoon sa buhay na [E]walang hang[A]gan''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_tl_12',
+      title: 'Tapat Kailanman',
+      artist: 'Musikatha',
+      originalKey: 'G',
+      bpm: 70,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Tagalog}
+{title: Tapat Kailanman}
+{artist: Musikatha}
+{key: G}
+
+[Chorus]
+Tapat Ka [G]nga, O Panginoon
+Sa ba[C]wat pangako Mo
+Hindi Ka [Em]nagbabago, noon, nga[D]yon, magpakailanman
+Ikaw ang [C]Diyos na tapat kailan[G]man''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
+
+    // =========================================================================
+    // BISAYA / CEBUANO WORSHIP CATALOG (12 Beloved Bisaya Worship Songs)
+    // =========================================================================
+    SongModel(
+      id: 'online_curated_ceb_01',
+      title: 'Daygon Ikaw',
+      artist: 'Victory Band',
+      originalKey: 'G',
+      bpm: 112,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{language: Bisaya}
+{title: Daygon Ikaw}
+{artist: Victory Band}
+{key: G}
+
+[Chorus]
+Daygon I[G]kaw, O Ginoo nga labing gam[C]hanan
+Daygon I[Em]kaw sa tibuok nakong kasingka[D]sing
+Magada[G]yeg ako kanimo sa tanang pana[C]hon
+Kay I[Am]kaw ang akong [D]Diyos nga tinu[G]od''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_02',
+      title: 'Ginoo Ikaw Lamang',
+      artist: 'Bisaya Worship',
+      originalKey: 'D',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Ginoo Ikaw Lamang}
+{artist: Bisaya Worship}
+{key: D}
+
+[Chorus]
+Ginoo I[D]kaw lamang ang akong gisaligan
+Sa matag [G]adlaw sa akong kinabuhi
+Wala nay [Bm]lain pa nga makalabaw Kani[A]mo
+Ginoo I[G]kaw lamang ang akong [A]simba[D]hon''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_03',
+      title: 'Gugma Mo',
+      artist: 'Victory Band',
+      originalKey: 'C',
+      bpm: 70,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Gugma Mo}
+{artist: Victory Band}
+{key: C}
+
+[Chorus]
+Ang gugma [C]Mo, Ginoo, walay katapusan
+Ang grasya [F]Mo naghatag ug kagawasan
+Sa matag [Am]pitik niining kasingkasing ko
+Maga[G]dayeg ako sa dakong gugma [C]Mo''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_04',
+      title: 'Himayaon Ka',
+      artist: 'Bisaya Praise',
+      originalKey: 'E',
+      bpm: 74,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{language: Bisaya}
+{title: Himayaon Ka}
+{artist: Bisaya Praise}
+{key: E}
+
+[Chorus]
+Himaya[E]on Ka, O Diyos sa kahitas-an
+Bayawon [B]Ka sa among mga pagdayeg
+[C#m]Hari sa tanang mga hari
+Himaya[A]on Ka karon ug hangtud sa [B]kahangturan''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_05',
+      title: 'Ikaw Ang Kusog',
+      artist: 'Victory Band',
+      originalKey: 'G',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Ikaw Ang Kusog}
+{artist: Victory Band}
+{key: G}
+
+[Chorus]
+Ikaw ang [G]kusog sa akong kinabuhi
+Ikaw ang [C]kalipay nga walay katapusan
+Sa oras [Em]sa kalisod, Ikaw ang akong [D]dalangpanan
+Ginoo I[C]kaw ang akong [D]kusog ug [G]kalipay''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_06',
+      title: 'Kalipay Ko',
+      artist: 'Bisaya Worship',
+      originalKey: 'D',
+      bpm: 116,
+      timeSignature: '4/4',
+      genre: 'Praise',
+      content: '''{language: Bisaya}
+{title: Kalipay Ko}
+{artist: Bisaya Worship}
+{key: D}
+
+[Chorus]
+Kalipay [D]ko ang pagdayeg Kanimo
+Kalipay [G]ko ang pagsimba sa Ngalan Mo
+Mag-awit [Bm]ako ug magmaya sa presensya [A]Mo
+Kay I[G]kaw ang akong Ginoo ug [A]Manlulu[D]was''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_07',
+      title: 'Kanimo Lamang',
+      artist: 'Victory Band',
+      originalKey: 'C',
+      bpm: 66,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Kanimo Lamang}
+{artist: Victory Band}
+{key: C}
+
+[Chorus]
+Kanimo [C]lamang ihalad ang kinabuhi ko
+Kanimo [F]lamang ang tibuok kong pagdayeg
+O Gi[Am]noo, dawata kining kasingkasing ko
+Mag-ala[G]gad Kanimo sa tibuok kong [C]kinabuhi''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1445307806294-bff7f67ff225?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_08',
+      title: 'Kasingkasing Ko',
+      artist: 'Cebuano Worship',
+      originalKey: 'G',
+      bpm: 68,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Kasingkasing Ko}
+{artist: Cebuano Worship}
+{key: G}
+
+[Chorus]
+Kasingka[G]sing ko nag-awit ug pagdayeg
+Ngadto Ka[C]nimo, O Diyos nga mahigugmaon
+Sa matag [Em]adlaw, imong gihatag ang [D]grasya
+Salamat [C]Ginoo sa Imong dakong [G]gugma''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_09',
+      title: 'Pagkaanindot',
+      artist: 'Jerome Suson / Victory Band',
+      originalKey: 'A',
+      bpm: 70,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Pagkaanindot}
+{artist: Jerome Suson / Victory Band}
+{key: A}
+
+[Chorus]
+Pagka-anin[A]dot sa presensya Mo, Ginoo
+Pagka-anin[D]dot nga magsimba Kanimo
+Wala nay [F#m]lain pang kalipay nga ikatandi
+Sa kaa[E]yo ug gugma Mo, O [A]Diyos''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_10',
+      title: 'Salamat Ginoo',
+      artist: 'Bisaya Worship',
+      originalKey: 'G',
+      bpm: 74,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Salamat Ginoo}
+{artist: Bisaya Worship}
+{key: G}
+
+[Chorus]
+Salamat [G]Ginoo sa kinabuhi nga gihatag Mo
+Salamat [C]Ginoo sa Imong walay katapusang grasya
+Magada[Em]yeg ug magpasalamat ako Kani[D]mo
+Sa tanang [C]kaayo nga Imong gi[D]buhat ka[G]nako''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_11',
+      title: 'Takus Ka',
+      artist: 'Victory Band',
+      originalKey: 'E',
+      bpm: 70,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Takus Ka}
+{artist: Victory Band}
+{key: E}
+
+[Chorus]
+Takus [E]Ka, O Ginoo, nga daygon ug simbahon
+Takus [B]Ka nga bayawon sa tibuok kalibutan
+[C#m]Ikaw ang Diyos nga labaw sa tanan
+Takus [A]Ka, O Hesus, magpakailan[E]man''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=400',
+    ),
+    SongModel(
+      id: 'online_curated_ceb_12',
+      title: 'Walay Rason',
+      artist: 'Victory Band',
+      originalKey: 'C',
+      bpm: 72,
+      timeSignature: '4/4',
+      genre: 'Worship',
+      content: '''{language: Bisaya}
+{title: Walay Rason}
+{artist: Victory Band}
+{key: C}
+
+[Verse]
+Walay [C]rason nga dili Ka daygon
+Walay [F]rason nga dili Ka simbahon
+Kay ang [Am]Imong gugma kanako
+Nagpa[G]dayon hangtud karon
+
+[Chorus]
+Ikaw [C]lamang ang akong gisaligan
+Ikaw [F]ang akong kalipay ug kusog
+Walay [Am]makalabaw sa Imong kaayo
+O Gi[G]noo, daygon I[C]kaw''',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=400',
+    ),
   ];
+
+  @override
+  Map<String, int> getCuratedLanguageCounts({String query = ''}) {
+    final cleanQuery = query.trim().toLowerCase();
+    final counts = <String, int>{
+      'All': 0,
+      SongLanguageHelper.tagalog: 0,
+      SongLanguageHelper.bisaya: 0,
+      SongLanguageHelper.english: 0,
+    };
+
+    for (final song in _curatedWorshipCatalog) {
+      final matchesQuery = cleanQuery.isEmpty ||
+          song.title.toLowerCase().contains(cleanQuery) ||
+          song.artist.toLowerCase().contains(cleanQuery) ||
+          song.content.toLowerCase().contains(cleanQuery);
+      if (!matchesQuery) continue;
+
+      counts['All'] = (counts['All'] ?? 0) + 1;
+      final lang = SongLanguageHelper.resolveLanguage(song);
+      counts[lang] = (counts[lang] ?? 0) + 1;
+    }
+
+    return counts;
+  }
 
   @override
   Future<List<SongModel>> searchOnlineSongs(
@@ -952,17 +1506,23 @@ The [C]Darling of [G/B]Heaven crucified, [Am7]worthy [D]is the [G]Lamb''',
     int page = 1,
     int limit = 20,
     String? startsWith,
+    String? language,
   }) async {
     final cleanQuery = query.trim().toLowerCase();
     final cleanStartsWith = startsWith?.trim().toUpperCase();
+    final normalizedLanguage =
+        (language != null && language.trim().isNotEmpty && language.toLowerCase() != 'all')
+            ? (SongLanguageHelper.normalizeLanguage(language) ?? language.trim())
+            : null;
 
-    // 1. Filter our rich curated catalog
+    // 1. Filter our rich multilingual curated catalog (Tagalog, Bisaya, English)
     final allFiltered = <SongModel>[];
     for (final song in _curatedWorshipCatalog) {
       final matchesQuery = cleanQuery.isEmpty ||
           song.title.toLowerCase().contains(cleanQuery) ||
           song.artist.toLowerCase().contains(cleanQuery) ||
-          (song.genre?.toLowerCase().contains(cleanQuery) ?? false);
+          (song.genre?.toLowerCase().contains(cleanQuery) ?? false) ||
+          song.content.toLowerCase().contains(cleanQuery);
 
       final matchesLetter = cleanStartsWith == null ||
           cleanStartsWith.isEmpty ||
@@ -970,46 +1530,64 @@ The [C]Darling of [G/B]Heaven crucified, [Am7]worthy [D]is the [G]Lamb''',
               ? RegExp(r'^[^a-zA-Z]').hasMatch(song.title.trim())
               : song.title.trim().toUpperCase().startsWith(cleanStartsWith));
 
-      if (matchesQuery && matchesLetter) {
+      final matchesLang = normalizedLanguage == null ||
+          SongLanguageHelper.matchesLanguage(song, normalizedLanguage);
+
+      if (matchesQuery && matchesLetter && matchesLang) {
         allFiltered.add(song);
       }
     }
 
     // 2. Query external LRCLIB open-source API if query is provided
     if (cleanQuery.isNotEmpty) {
-      try {
-        final externalDio = Dio(
-          BaseOptions(
-            connectTimeout: const Duration(seconds: 3),
-            receiveTimeout: const Duration(seconds: 3),
-          ),
-        );
+      final queriesToTry = <String>[query.trim()];
+      if (normalizedLanguage == SongLanguageHelper.tagalog &&
+          !cleanQuery.contains('tagalog') &&
+          !cleanQuery.contains('filipino')) {
+        queriesToTry.add('${query.trim()} tagalog');
+      } else if (normalizedLanguage == SongLanguageHelper.bisaya &&
+          !cleanQuery.contains('bisaya') &&
+          !cleanQuery.contains('cebuano')) {
+        queriesToTry.add('${query.trim()} bisaya');
+      }
 
-        final response = await externalDio.get(
-          'https://lrclib.net/api/search',
-          queryParameters: {'q': query.trim()},
-        );
+      final externalDio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 3),
+          receiveTimeout: const Duration(seconds: 3),
+        ),
+      );
 
-        if (response.statusCode == 200 && response.data is List) {
-          final list = response.data as List<dynamic>;
-          for (final item in list) {
-            final trackName = item['trackName'] as String? ?? '';
-            final artistName = item['artistName'] as String? ?? '';
-            final rawLyrics = item['plainLyrics'] as String? ?? '';
-            final id = 'lrclib_${item['id'] ?? trackName.hashCode}';
+      for (int qIdx = 0; qIdx < queriesToTry.length; qIdx++) {
+        // Skip secondary query if we already have plenty of matches
+        if (qIdx > 0 && allFiltered.length >= 5) break;
 
-            if (trackName.isEmpty || artistName.isEmpty) continue;
+        try {
+          final response = await externalDio.get(
+            'https://lrclib.net/api/search',
+            queryParameters: {'q': queriesToTry[qIdx]},
+          );
 
-            final exists = allFiltered.any((s) =>
-                s.title.toLowerCase() == trackName.toLowerCase() &&
-                s.artist.toLowerCase() == artistName.toLowerCase());
+          if (response.statusCode == 200 && response.data is List) {
+            final list = response.data as List<dynamic>;
+            for (final item in list) {
+              final trackName = item['trackName'] as String? ?? '';
+              final artistName = item['artistName'] as String? ?? '';
+              final rawLyrics = item['plainLyrics'] as String? ?? '';
+              final id = 'lrclib_${item['id'] ?? trackName.hashCode}';
 
-            if (!exists) {
-              final chordProContent = rawLyrics.isNotEmpty
+              if (trackName.isEmpty || artistName.isEmpty) continue;
+
+              final exists = allFiltered.any((s) =>
+                  s.title.toLowerCase() == trackName.toLowerCase() &&
+                  s.artist.toLowerCase() == artistName.toLowerCase());
+              if (exists) continue;
+
+              final rawContent = rawLyrics.isNotEmpty
                   ? _formatRawLyricsToChordPro(trackName, artistName, rawLyrics)
                   : '[C]Lyrics loading for $trackName...';
 
-              allFiltered.add(SongModel(
+              final candidate = SongModel(
                 id: id,
                 title: trackName,
                 artist: artistName,
@@ -1017,18 +1595,44 @@ The [C]Darling of [G/B]Heaven crucified, [Am7]worthy [D]is the [G]Lamb''',
                 bpm: 72,
                 timeSignature: '4/4',
                 genre: 'Worship',
-                content: chordProContent,
+                content: rawContent,
                 transposeOffset: 0,
                 thumbnailUrl: SongArtworkHelper.pickCuratedUrl(
                   title: trackName,
                   genre: 'Worship',
                 ),
-              ));
+              );
+
+              final detectedLang = SongLanguageHelper.resolveLanguage(candidate);
+              if (normalizedLanguage != null &&
+                  detectedLang.toLowerCase() != normalizedLanguage.toLowerCase()) {
+                continue;
+              }
+
+              final taggedContent = SongLanguageHelper.applyLanguageDirective(
+                rawContent,
+                detectedLang,
+              );
+
+              allFiltered.add(
+                SongModel(
+                  id: candidate.id,
+                  title: candidate.title,
+                  artist: candidate.artist,
+                  originalKey: candidate.originalKey,
+                  bpm: candidate.bpm,
+                  timeSignature: candidate.timeSignature,
+                  genre: candidate.genre,
+                  content: taggedContent,
+                  transposeOffset: 0,
+                  thumbnailUrl: candidate.thumbnailUrl,
+                ),
+              );
             }
           }
+        } catch (_) {
+          // Fallback gracefully on timeout/offline
         }
-      } catch (_) {
-        // Fallback gracefully on timeout/offline
       }
     }
 

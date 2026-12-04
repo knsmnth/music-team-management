@@ -33,11 +33,13 @@ void main() {
       expect(find.text('✌️ Pinch with 2 fingers to zoom font'), findsOneWidget);
 
       // Tap A+ to increase font size
+      await tester.ensureVisible(find.text('A+'));
       await tester.tap(find.text('A+'));
       await tester.pump();
       expect(find.text('16pt'), findsOneWidget);
 
       // Tap A- to decrease font size
+      await tester.ensureVisible(find.text('A-'));
       await tester.tap(find.text('A-'));
       await tester.pump();
       expect(find.text('14pt'), findsOneWidget);

@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/responsive/responsive_breakpoints.dart';
+import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shimmer_loading.dart';
-import '../data/dummy_song_data.dart';
 import '../data/repositories/song_repository_impl.dart';
 import '../domain/entities/song.dart';
 import '../domain/providers/song_library_providers.dart';
@@ -21,6 +22,10 @@ class SongLibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
+  static const int _alphabetRailMinSongs = 8;
+  static const double _scrollableHeaderApproxHeight = 128.0;
+  static const double _songCardApproxExtent = 96.0;
+
   late final ScrollController _onlineScrollController;
   late final ScrollController _localScrollController;
   String? _selectedLocalLetter;
@@ -45,14 +50,18 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
     if (_onlineScrollController.hasClients) {
       final maxScroll = _onlineScrollController.position.maxScrollExtent;
       final currentScroll = _onlineScrollController.position.pixels;
-      // Trigger next page when within 250 pixels of list end
       if (maxScroll - currentScroll <= 250) {
         ref.read(onlineSongsPaginationProvider.notifier).fetchNextPage();
       }
     }
   }
 
-  void _scrollToLetter(String letter, List<Song> songs, ScrollController controller) {
+  void _scrollToLetter(
+    String letter,
+    List<Song> songs,
+    ScrollController controller, {
+    int columns = 1,
+  }) {
     if (songs.isEmpty || !controller.hasClients) return;
 
     final targetChar = letter.toUpperCase();
@@ -68,15 +77,12 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
           targetIndex = i;
           break;
         }
-      } else {
-        if (title.startsWith(targetChar)) {
-          targetIndex = i;
-          break;
-        }
+      } else if (title.startsWith(targetChar)) {
+        targetIndex = i;
+        break;
       }
     }
 
-    // If exact letter match not found, find the first song alphabetically greater than the target letter
     if (targetIndex == -1 && targetChar != '#') {
       for (int i = 0; i < songs.length; i++) {
         final title = songs[i].title.trim().toUpperCase();
@@ -88,8 +94,11 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
     }
 
     if (targetIndex != -1) {
-      // Approximate height per item is ~76px
-      final targetOffset = (targetIndex * 76.0).clamp(0.0, controller.position.maxScrollExtent);
+      final rowIndex = columns > 1 ? (targetIndex ~/ columns) : targetIndex;
+      final rowExtent = columns > 1 ? 110.0 : _songCardApproxExtent;
+      final rawOffset = _scrollableHeaderApproxHeight + (rowIndex * rowExtent);
+      final targetOffset =
+          rawOffset.clamp(0.0, controller.position.maxScrollExtent);
       controller.animateTo(
         targetOffset,
         duration: const Duration(milliseconds: 300),
@@ -98,23 +107,52 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
     }
   }
 
+  void _toggleLanguage(String language, bool isOnlineSearch) {
+    final current = ref.read(selectedLanguageProvider);
+    final nextLanguage =
+        current.toLowerCase() == language.toLowerCase() ? 'All' : language;
+    ref.read(selectedLanguageProvider.notifier).state = nextLanguage;
+    if (isOnlineSearch) {
+      ref.read(onlineSongsPaginationProvider.notifier).setLanguage(nextLanguage);
+    }
+  }
+
+  Future<void> _handleAddSongToLibrary(BuildContext context, Song song) async {
+    final repo = ref.read(songRepositoryProvider);
+    await repo.addSongToLibrary(song);
+    ref.read(libraryRefreshTriggerProvider.notifier).state++;
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Saved "${song.title}" to your Song Library!'),
+          backgroundColor: const Color(0xFF059669),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   Future<void> _confirmDeleteSong(BuildContext context, Song song) async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 24),
+            Icon(
+              Icons.delete_outline_rounded,
+              color: AppTheme.dangerColor(dialogContext),
+              size: 24,
+            ),
             const SizedBox(width: 8),
-            Text(
-              'Remove from Library',
-              style: GoogleFonts.plusJakartaSans(
-                fontWeight: FontWeight.bold,
-                fontSize: 17,
-                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+            Expanded(
+              child: Text(
+                'Remove from Library',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                  color: AppTheme.primaryTextColor(dialogContext),
+                ),
               ),
             ),
           ],
@@ -123,33 +161,24 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
           'Are you sure you want to remove "${song.title}" from your saved song library?',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+            color: AppTheme.secondaryTextColor(dialogContext),
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(
-              'Cancel',
-              style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF64748B),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: Text(
-              'Remove',
-              style: GoogleFonts.plusJakartaSans(
-                fontWeight: FontWeight.bold,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
+            child: const Text('Remove'),
           ),
         ],
       ),
@@ -164,17 +193,22 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.delete_sweep_rounded, color: Colors.white, size: 20),
+                const Icon(
+                  Icons.delete_sweep_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Removed "${song.title}" from Song Library.',
-                    style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
             ),
-            backgroundColor: const Color(0xFF334155),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 2),
           ),
@@ -186,234 +220,456 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final searchQuery = ref.watch(searchQueryProvider);
-    final selectedCategory = ref.watch(selectedFilterProvider);
     final selectedLanguage = ref.watch(selectedLanguageProvider);
     final isOnlineSearch = ref.watch(isOnlineSearchProvider);
 
     return Scaffold(
       body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final isWideToolbar = width >= ResponsiveBreakpoints.splitMedium;
+            final columns = ResponsiveBreakpoints.columnsForWidth(
+              width,
+              twoColMinWidth: 640,
+              threeColMinWidth: 1080,
+              maxColumns: 3,
+            );
+
+            void handleModeChanged(bool isOnline) {
+              ref.read(isOnlineSearchProvider.notifier).state = isOnline;
+              if (isOnline) {
+                ref
+                    .read(onlineSongsPaginationProvider.notifier)
+                    .setSearchQuery(searchQuery, language: selectedLanguage);
+              }
+            }
+
+            void handleQueryChanged(String query) {
+              ref.read(searchQueryProvider.notifier).state = query;
+              if (isOnlineSearch) {
+                ref
+                    .read(onlineSongsPaginationProvider.notifier)
+                    .setSearchQuery(query, language: selectedLanguage);
+              }
+            }
+
+            return Column(
               children: [
-                // 1. Header (Cleaned up: redundant cloud icon removed)
-                const _LibraryHeader(),
-
-                // 2. Search Bar with Clear Button
-                _SearchBar(
-                  initialQuery: searchQuery,
-                  onQueryChanged: (query) {
-                    ref.read(searchQueryProvider.notifier).state = query;
-                    if (isOnlineSearch) {
-                      ref.read(onlineSongsPaginationProvider.notifier).setSearchQuery(query);
-                    }
-                  },
+                // 1. Pinned Header with single labeled "+ New Song" CTA
+                _LibraryHeader(
+                  onCreateSong: () => context.push('/songs/new'),
                 ),
 
-                // 3. Segmented Control Toggle ("My Song Library" vs "Online Search")
-                _LibraryModeSegmentedControl(
-                  isOnline: isOnlineSearch,
-                  onModeChanged: (isOnline) {
-                    ref.read(isOnlineSearchProvider.notifier).state = isOnline;
-                    if (isOnline) {
-                      ref.read(onlineSongsPaginationProvider.notifier).setSearchQuery(searchQuery);
-                    }
-                  },
+                // 2 & 3. Mode Switch + Search Bar (inline row on >= 840dp, stacked below)
+                ResponsiveCenter(
+                  maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+                  child: isWideToolbar
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 12, 24, 6),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 320,
+                                child: _LibraryModeSegmentedControl(
+                                  isOnline: isOnlineSearch,
+                                  padding: EdgeInsets.zero,
+                                  onModeChanged: handleModeChanged,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: _SearchBar(
+                                  initialQuery: searchQuery,
+                                  padding: EdgeInsets.zero,
+                                  hintText: isOnlineSearch
+                                      ? 'Search online songs by title or artist...'
+                                      : 'Search your saved songs...',
+                                  onQueryChanged: handleQueryChanged,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            _LibraryModeSegmentedControl(
+                              isOnline: isOnlineSearch,
+                              onModeChanged: handleModeChanged,
+                            ),
+                            _SearchBar(
+                              initialQuery: searchQuery,
+                              hintText: isOnlineSearch
+                                  ? 'Search online songs by title or artist...'
+                                  : 'Search your saved songs...',
+                              onQueryChanged: handleQueryChanged,
+                            ),
+                          ],
+                        ),
                 ),
 
-                // 4. Language & Genre Filter Chips (Displayed in Local Mode)
-                if (!isOnlineSearch) ...[
-                  _HorizontalFilterBar(
-                    options: SongLanguageHelper.filterOptions,
-                    selectedOption: selectedLanguage,
-                    onSelected: (lang) {
-                      ref.read(selectedLanguageProvider.notifier).state = lang;
-                    },
-                    usePrimaryAccent: true,
-                    height: 38,
-                  ),
-                  _HorizontalFilterBar(
-                    options: DummySongData.filterCategories,
-                    selectedOption: selectedCategory,
-                    onSelected: (category) {
-                      ref.read(selectedFilterProvider.notifier).state = category;
-                    },
-                  ),
-                ],
-
-                // 5. Song List View (Infinite Scrolling & Alphabet Indexing in Online Mode)
+                // 4. Scrollable Language Filter + Song Cards / Adaptive Grid
                 Expanded(
-                  child: isOnlineSearch
-                      ? _buildOnlineSearchListView(context)
-                      : _buildLocalLibraryListView(context, searchQuery, selectedCategory),
+                  child: ResponsiveCenter(
+                    maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+                    child: isOnlineSearch
+                        ? _buildOnlineSearchListView(
+                            context,
+                            selectedLanguage,
+                            columns: columns,
+                          )
+                        : _buildLocalLibraryListView(
+                            context,
+                            searchQuery,
+                            selectedLanguage,
+                            columns: columns,
+                          ),
+                  ),
                 ),
               ],
-            ),
-
-            // Floating Action Button to create custom songs
-            Positioned(
-              right: 20,
-              bottom: 20,
-              child: _AddSongFab(
-                onPressed: () => context.push('/songs/new'),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  /// Builds the high-performance Online Search list view with infinite scroll & A-Z indexer
-  Widget _buildOnlineSearchListView(BuildContext context) {
+  Widget _buildFilterHeaderSliver({
+    required BuildContext context,
+    required String selectedLanguage,
+    required bool isOnlineSearch,
+    required int visibleCount,
+  }) {
+    final isAll = selectedLanguage == 'All';
+    final songWord = visibleCount == 1 ? 'song' : 'songs';
+    final summaryText = isAll
+        ? 'Showing all $visibleCount $songWord'
+        : 'Showing $visibleCount $selectedLanguage $songWord';
+
+    return SliverToBoxAdapter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _LanguageToggleBar(
+            selectedLanguage: selectedLanguage,
+            onToggle: (lang) => _toggleLanguage(lang, isOnlineSearch),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    summaryText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.secondaryTextColor(context),
+                    ),
+                  ),
+                ),
+                if (!isAll)
+                  Text(
+                    'Tap again to show all',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.accentColor(context),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Builds the Online Search view with scrollable 3-language toggle, elevated cards, and smart A-Z rail
+  Widget _buildOnlineSearchListView(
+    BuildContext context,
+    String selectedLanguage, {
+    int columns = 1,
+  }) {
     final paginationState = ref.watch(onlineSongsPaginationProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final songs = paginationState.songs;
+    final showAlphabetRail = songs.length >= _alphabetRailMinSongs;
+    final horizontalInset = columns > 1 ? 24.0 : 16.0;
 
     if (paginationState.isLoadingFirstPage) {
-      return const ShimmerListLoading(itemCount: 8);
-    }
-
-    if (paginationState.errorMessage != null && paginationState.songs.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFFEF4444)),
-              const SizedBox(height: 12),
-              Text(
-                'Could not load online songs',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: isDark ? AppTheme.textLight : AppTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                paginationState.errorMessage!,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.textSlate),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () => ref.read(onlineSongsPaginationProvider.notifier).refresh(),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Try Again'),
-              ),
-            ],
+      return CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _LanguageToggleBar(
+              selectedLanguage: selectedLanguage,
+              onToggle: (lang) => _toggleLanguage(lang, true),
+            ),
           ),
-        ),
+          const SliverFillRemaining(
+            child: ShimmerListLoading(itemCount: 6),
+          ),
+        ],
       );
     }
 
-    if (paginationState.songs.isEmpty) {
-      return _EmptySongListState(
-        query: paginationState.searchQuery,
-        category: '',
-        isOnlineSearch: true,
-        onSwitchToOnline: () {},
+    if (paginationState.errorMessage != null && songs.isEmpty) {
+      return CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _LanguageToggleBar(
+              selectedLanguage: selectedLanguage,
+              onToggle: (lang) => _toggleLanguage(lang, true),
+            ),
+          ),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.cloud_off_rounded,
+                      size: 48,
+                      color: AppTheme.dangerColor(context),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Could not load online songs',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: AppTheme.primaryTextColor(context),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      paginationState.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: AppTheme.secondaryTextColor(context),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () => ref
+                          .read(onlineSongsPaginationProvider.notifier)
+                          .refresh(),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Try Again'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (songs.isEmpty) {
+      return CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _LanguageToggleBar(
+              selectedLanguage: selectedLanguage,
+              onToggle: (lang) => _toggleLanguage(lang, true),
+            ),
+          ),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: _EmptySongListState(
+              query: paginationState.searchQuery,
+              selectedLanguage: selectedLanguage,
+              isOnlineSearch: true,
+              onSwitchToOnline: () {},
+              onSearchAllLanguages: () {
+                ref.read(selectedLanguageProvider.notifier).state = 'All';
+                ref
+                    .read(onlineSongsPaginationProvider.notifier)
+                    .setLanguage('All');
+              },
+            ),
+          ),
+        ],
       );
     }
 
     return Stack(
       children: [
         RefreshIndicator(
-          onRefresh: () => ref.read(onlineSongsPaginationProvider.notifier).refresh(),
-          child: ListView.separated(
+          onRefresh: () =>
+              ref.read(onlineSongsPaginationProvider.notifier).refresh(),
+          child: CustomScrollView(
             controller: _onlineScrollController,
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            padding: const EdgeInsets.only(
-              top: 8,
-              left: 16,
-              right: 38, // Provide breathing room for right-hand Alphabet Indexer
-              bottom: 80,
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
             ),
-            itemCount: paginationState.songs.length + (paginationState.isLoadingMore ? 1 : 0),
-            separatorBuilder: (context, index) => Container(
-              height: 1,
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-            ),
-            itemBuilder: (context, index) {
-              if (index == paginationState.songs.length) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16.0),
-                  child: Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: AppTheme.primaryColor.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              final song = paginationState.songs[index];
-              return _SongListItem(
-                song: song,
+            slivers: [
+              _buildFilterHeaderSliver(
+                context: context,
+                selectedLanguage: selectedLanguage,
                 isOnlineSearch: true,
-                onTap: () {
-                  context.push('/songs/${song.id}', extra: song);
-                },
-                onAddToLibrary: () async {
-                  final repo = ref.read(songRepositoryProvider);
-                  await repo.addSongToLibrary(song);
-                  ref.read(libraryRefreshTriggerProvider.notifier).state++;
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Added "${song.title}" to Song Library! 🎉'),
-                        backgroundColor: const Color(0xFF10B981),
-                        behavior: SnackBarBehavior.floating,
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
-                onDeleteFromLibrary: () => _confirmDeleteSong(context, song),
-              );
-            },
-          ),
-        ),
+                visibleCount: songs.length,
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalInset,
+                  0,
+                  showAlphabetRail ? horizontalInset + 24 : horizontalInset,
+                  28,
+                ),
+                sliver: columns > 1
+                    ? SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          mainAxisExtent: 98,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
+                        itemCount: songs.length +
+                            (paginationState.isLoadingMore ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (index == songs.length) {
+                            return Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: AppTheme.accentColor(context),
+                                ),
+                              ),
+                            );
+                          }
+                          final song = songs[index];
+                          return _SongListItem(
+                            song: song,
+                            isOnlineSearch: true,
+                            onTap: () =>
+                                context.push('/songs/${song.id}', extra: song),
+                            onAddToLibrary: () =>
+                                _handleAddSongToLibrary(context, song),
+                            onDeleteFromLibrary: () =>
+                                _confirmDeleteSong(context, song),
+                          );
+                        },
+                      )
+                    : SliverList.builder(
+                        itemCount: songs.length +
+                            (paginationState.isLoadingMore ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (index == songs.length) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 16.0),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: AppTheme.accentColor(context),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
 
-        // Interactive A-Z Alphabet Scroll Indexer Bar on the right edge
-        Positioned(
-          right: 4,
-          top: 8,
-          bottom: 80,
-          child: AlphabetScrollIndexer(
-            selectedLetter: paginationState.selectedLetter,
-            onLetterSelected: (letter) {
-              ref.read(onlineSongsPaginationProvider.notifier).selectLetter(letter);
-              _scrollToLetter(letter, paginationState.songs, _onlineScrollController);
-            },
+                          final song = songs[index];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _SongListItem(
+                              song: song,
+                              isOnlineSearch: true,
+                              onTap: () =>
+                                  context.push('/songs/${song.id}', extra: song),
+                              onAddToLibrary: () =>
+                                  _handleAddSongToLibrary(context, song),
+                              onDeleteFromLibrary: () =>
+                                  _confirmDeleteSong(context, song),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
         ),
+        if (showAlphabetRail)
+          Positioned(
+            right: 4,
+            top: 8,
+            bottom: 12,
+            child: AlphabetScrollIndexer(
+              selectedLetter: paginationState.selectedLetter,
+              onLetterSelected: (letter) {
+                ref
+                    .read(onlineSongsPaginationProvider.notifier)
+                    .selectLetter(letter);
+                _scrollToLetter(
+                  letter,
+                  songs,
+                  _onlineScrollController,
+                  columns: columns,
+                );
+              },
+            ),
+          ),
       ],
     );
   }
 
-  /// Builds local song library list view
-  Widget _buildLocalLibraryListView(BuildContext context, String searchQuery, String selectedCategory) {
+  /// Builds local Song Library view with scrollable 3-language toggle, elevated cards, and smart A-Z rail
+  Widget _buildLocalLibraryListView(
+    BuildContext context,
+    String searchQuery,
+    String selectedLanguage, {
+    int columns = 1,
+  }) {
     final filteredSongsAsync = ref.watch(filteredSongsProvider);
+    final horizontalInset = columns > 1 ? 24.0 : 16.0;
 
     return filteredSongsAsync.when(
       data: (filteredSongs) {
         if (filteredSongs.isEmpty) {
-          return _EmptySongListState(
-            query: searchQuery,
-            category: selectedCategory,
-            isOnlineSearch: false,
-            onSwitchToOnline: () {
-              ref.read(isOnlineSearchProvider.notifier).state = true;
-              ref.read(onlineSongsPaginationProvider.notifier).setSearchQuery(searchQuery);
-            },
+          return CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: _LanguageToggleBar(
+                  selectedLanguage: selectedLanguage,
+                  onToggle: (lang) => _toggleLanguage(lang, false),
+                ),
+              ),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _EmptySongListState(
+                  query: searchQuery,
+                  selectedLanguage: selectedLanguage,
+                  isOnlineSearch: false,
+                  onSwitchToOnline: () {
+                    ref.read(isOnlineSearchProvider.notifier).state = true;
+                    ref
+                        .read(onlineSongsPaginationProvider.notifier)
+                        .setSearchQuery(searchQuery, language: selectedLanguage);
+                  },
+                  onSearchAllLanguages: () {
+                    ref.read(selectedLanguageProvider.notifier).state = 'All';
+                  },
+                ),
+              ),
+            ],
           );
         }
+
+        final showAlphabetRail = filteredSongs.length >= _alphabetRailMinSongs;
 
         return Stack(
           children: [
@@ -422,73 +678,118 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                 ref.read(libraryRefreshTriggerProvider.notifier).state++;
                 await ref.read(allSongsProvider.future);
               },
-              child: ListView.separated(
+              child: CustomScrollView(
                 controller: _localScrollController,
-                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                padding: const EdgeInsets.only(
-                  top: 8,
-                  left: 16,
-                  right: 38,
-                  bottom: 80,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-                itemCount: filteredSongs.length,
-                separatorBuilder: (context, index) => Container(
-                  height: 1,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFF8FAFC),
-                ),
-                itemBuilder: (context, index) {
-                  final song = filteredSongs[index];
-                  return _SongListItem(
-                    song: song,
+                slivers: [
+                  _buildFilterHeaderSliver(
+                    context: context,
+                    selectedLanguage: selectedLanguage,
                     isOnlineSearch: false,
-                    onTap: () {
-                      context.push('/songs/${song.id}', extra: song);
-                    },
-                    onAddToLibrary: () async {
-                      final repo = ref.read(songRepositoryProvider);
-                      await repo.addSongToLibrary(song);
-                      ref.read(libraryRefreshTriggerProvider.notifier).state++;
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Added "${song.title}" to Song Library! 🎉'),
-                            backgroundColor: const Color(0xFF10B981),
-                            behavior: SnackBarBehavior.floating,
-                            duration: const Duration(seconds: 2),
+                    visibleCount: filteredSongs.length,
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalInset,
+                      0,
+                      showAlphabetRail ? horizontalInset + 24 : horizontalInset,
+                      28,
+                    ),
+                    sliver: columns > 1
+                        ? SliverGrid.builder(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: columns,
+                              mainAxisExtent: 98,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
+                            itemCount: filteredSongs.length,
+                            itemBuilder: (context, index) {
+                              final song = filteredSongs[index];
+                              return _SongListItem(
+                                song: song,
+                                isOnlineSearch: false,
+                                onTap: () => context.push(
+                                  '/songs/${song.id}',
+                                  extra: song,
+                                ),
+                                onAddToLibrary: () =>
+                                    _handleAddSongToLibrary(context, song),
+                                onDeleteFromLibrary: () =>
+                                    _confirmDeleteSong(context, song),
+                              );
+                            },
+                          )
+                        : SliverList.builder(
+                            itemCount: filteredSongs.length,
+                            itemBuilder: (context, index) {
+                              final song = filteredSongs[index];
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _SongListItem(
+                                  song: song,
+                                  isOnlineSearch: false,
+                                  onTap: () => context.push(
+                                    '/songs/${song.id}',
+                                    extra: song,
+                                  ),
+                                  onAddToLibrary: () =>
+                                      _handleAddSongToLibrary(context, song),
+                                  onDeleteFromLibrary: () =>
+                                      _confirmDeleteSong(context, song),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      }
-                    },
-                    onDeleteFromLibrary: () => _confirmDeleteSong(context, song),
-                  );
-                },
+                  ),
+                ],
               ),
             ),
-            Positioned(
-              right: 4,
-              top: 8,
-              bottom: 80,
-              child: AlphabetScrollIndexer(
-                selectedLetter: _selectedLocalLetter,
-                onLetterSelected: (letter) {
-                  setState(() => _selectedLocalLetter = letter);
-                  _scrollToLetter(letter, filteredSongs, _localScrollController);
-                },
+            if (showAlphabetRail)
+              Positioned(
+                right: 4,
+                top: 8,
+                bottom: 12,
+                child: AlphabetScrollIndexer(
+                  selectedLetter: _selectedLocalLetter,
+                  onLetterSelected: (letter) {
+                    setState(() => _selectedLocalLetter = letter);
+                    _scrollToLetter(
+                      letter,
+                      filteredSongs,
+                      _localScrollController,
+                      columns: columns,
+                    );
+                  },
+                ),
               ),
-            ),
           ],
         );
       },
-      loading: () => const ShimmerListLoading(itemCount: 6),
+      loading: () => CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _LanguageToggleBar(
+              selectedLanguage: selectedLanguage,
+              onToggle: (lang) => _toggleLanguage(lang, false),
+            ),
+          ),
+          const SliverFillRemaining(
+            child: ShimmerListLoading(itemCount: 6),
+          ),
+        ],
+      ),
       error: (err, stack) => Center(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'Error loading songs: $err',
             style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFEF4444),
+              color: AppTheme.dangerColor(context),
             ),
           ),
         ),
@@ -497,64 +798,84 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
   }
 }
 
-/// 1. Header Widget (Cloud icon removed for clean navigation)
+/// 1. Clean Header with Single Labeled "+ New Song" Primary Action
 class _LibraryHeader extends StatelessWidget {
-  const _LibraryHeader();
+  final VoidCallback onCreateSong;
+
+  const _LibraryHeader({required this.onCreateSong});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
 
     return ClipRRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: Container(
           height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: isDark
-                ? const Color(0xFF0F172A).withValues(alpha: 0.9)
-                : Colors.white.withValues(alpha: 0.9),
+                ? AppTheme.backgroundColorDark.withValues(alpha: 0.92)
+                : Colors.white.withValues(alpha: 0.94),
             border: Border(
               bottom: BorderSide(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFF1F5F9),
+                color: AppTheme.dividerColor(context),
                 width: 1,
               ),
             ),
           ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.library_music_rounded,
-                color: AppTheme.primaryColor,
-                size: 26,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Song Library',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
+          child: ResponsiveCenter(
+            maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+            alignment: Alignment.center,
+            padding: EdgeInsets.symmetric(
+              horizontal: context.isTabletOrLarger ? 24 : 16,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.library_music_rounded,
+                  color: AppTheme.accentColor(context),
+                  size: 25,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Song Library',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryTextColor(context),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              IconButton(
-                onPressed: () => context.push('/songs/new'),
-                tooltip: 'Create Custom Song',
-                icon: const Icon(
-                  Icons.add_circle_outline_rounded,
-                  color: AppTheme.primaryColor,
-                  size: 24,
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: onCreateSong,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(
+                    'New Song',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    minimumSize: const Size(0, 40),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: const StadiumBorder(),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -562,14 +883,168 @@ class _LibraryHeader extends StatelessWidget {
   }
 }
 
-/// 2. Search Bar Widget with instant clear button
+/// 2. Mode Switch ("My Library" vs "Online Search") — Primary Scope Selector
+class _LibraryModeSegmentedControl extends StatelessWidget {
+  final bool isOnline;
+  final ValueChanged<bool> onModeChanged;
+  final EdgeInsetsGeometry padding;
+
+  const _LibraryModeSegmentedControl({
+    required this.isOnline,
+    required this.onModeChanged,
+    this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 6),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppTheme.isDarkMode(context);
+    final trackColor = isDark
+        ? Color.alphaBlend(
+            AppTheme.primaryColor.withValues(alpha: 0.14),
+            AppTheme.surfaceColor(context),
+          )
+        : Color.alphaBlend(
+            AppTheme.primaryColor.withValues(alpha: 0.08),
+            Colors.white,
+          );
+    final trackBorderColor = AppTheme.primaryColor.withValues(
+      alpha: isDark ? 0.32 : 0.22,
+    );
+
+    return Padding(
+      padding: padding,
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: trackColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: trackBorderColor, width: 1.2),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _ModeSegmentTab(
+                label: 'My Library',
+                icon: Icons.bookmark_rounded,
+                isActive: !isOnline,
+                onTap: () => onModeChanged(false),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: _ModeSegmentTab(
+                label: 'Online Search',
+                icon: Icons.travel_explore_rounded,
+                isActive: isOnline,
+                onTap: () => onModeChanged(true),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeSegmentTab extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _ModeSegmentTab({
+    required this.label,
+    required this.icon,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppTheme.isDarkMode(context);
+    final inactiveColor = isDark
+        ? const Color(0xFFCBD5E1)
+        : const Color(0xFF1E3A8A);
+
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: label,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: isActive ? AppTheme.primaryColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                    color: AppTheme.primaryColor.withValues(
+                      alpha: isDark ? 0.34 : 0.26,
+                    ),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            splashColor: AppTheme.primaryColor.withValues(alpha: 0.14),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 17,
+                      color: isActive ? Colors.white : inactiveColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          fontWeight:
+                              isActive ? FontWeight.w800 : FontWeight.w700,
+                          color: isActive ? Colors.white : inactiveColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 3. Contextual Search Bar with instant clear button
 class _SearchBar extends StatefulWidget {
   final String initialQuery;
+  final String hintText;
   final ValueChanged<String> onQueryChanged;
+  final EdgeInsetsGeometry padding;
 
   const _SearchBar({
     required this.initialQuery,
+    required this.hintText,
     required this.onQueryChanged,
+    this.padding = const EdgeInsets.fromLTRB(16, 6, 16, 6),
   });
 
   @override
@@ -601,42 +1076,53 @@ class _SearchBarState extends State<_SearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: widget.padding,
       child: Container(
-        height: 48,
+        height: 46,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.borderColor(context)),
         ),
         child: TextField(
           controller: _controller,
-          onChanged: widget.onQueryChanged,
+          onChanged: (value) {
+            setState(() {});
+            widget.onQueryChanged(value);
+          },
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
-            color: isDark ? AppTheme.textLight : AppTheme.textDark,
+            color: AppTheme.primaryTextColor(context),
           ),
           decoration: InputDecoration(
             border: InputBorder.none,
-            hintText: 'Search songs by title, artist, or chords...',
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            hintText: widget.hintText,
             hintStyle: AppTheme.placeholderHintStyle(context),
-            prefixIcon: const Icon(
+            prefixIcon: Icon(
               Icons.search_rounded,
-              color: Color(0xFF94A3B8),
+              color: AppTheme.secondaryTextColor(context),
               size: 20,
             ),
             suffixIcon: _controller.text.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF94A3B8)),
+                    tooltip: 'Clear search',
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: AppTheme.secondaryTextColor(context),
+                    ),
                     onPressed: () {
                       _controller.clear();
+                      setState(() {});
                       widget.onQueryChanged('');
                     },
                   )
                 : null,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
           ),
         ),
       ),
@@ -644,189 +1130,169 @@ class _SearchBarState extends State<_SearchBar> {
   }
 }
 
-/// 3. Segmented Control Toggle Widget ("My Song Library" vs "Online Search")
-class _LibraryModeSegmentedControl extends StatelessWidget {
-  final bool isOnline;
-  final ValueChanged<bool> onModeChanged;
+/// 4. Senior-Friendly 3-Button Language Toggle (Tagalog | Bisaya | English)
+/// Tapping an active language again un-highlights it and shows all songs.
+class _LanguageToggleBar extends StatelessWidget {
+  final String selectedLanguage;
+  final ValueChanged<String> onToggle;
 
-  const _LibraryModeSegmentedControl({
-    required this.isOnline,
-    required this.onModeChanged,
+  const _LanguageToggleBar({
+    required this.selectedLanguage,
+    required this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
+
+    final options = [
+      (
+        value: SongLanguageHelper.tagalog,
+        activeBg: const Color(0xFF7C3AED),
+        dotColor: isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+      ),
+      (
+        value: SongLanguageHelper.bisaya,
+        activeBg: const Color(0xFF059669),
+        dotColor: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+      ),
+      (
+        value: SongLanguageHelper.english,
+        activeBg: isDark ? const Color(0xFF2563EB) : AppTheme.primaryColor,
+        dotColor: isDark ? const Color(0xFF60A5FA) : AppTheme.primaryColor,
+      ),
+    ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onModeChanged(false),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  decoration: BoxDecoration(
-                    color: !isOnline
-                        ? (isDark ? const Color(0xFF0F172A) : Colors.white)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: !isOnline ? AppTheme.cardShadow : null,
-                  ),
-                  child: Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.bookmark_rounded,
-                          size: 16,
-                          color: !isOnline
-                              ? AppTheme.primaryColor
-                              : const Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'My Song Library',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: !isOnline
-                                ? (isDark ? AppTheme.textLight : AppTheme.textDark)
-                                : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.translate_rounded,
+                size: 14,
+                color: AppTheme.secondaryTextColor(context),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'LANGUAGE',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  color: AppTheme.secondaryTextColor(context),
                 ),
               ),
-            ),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onModeChanged(true),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  decoration: BoxDecoration(
-                    color: isOnline
-                        ? (isDark ? const Color(0xFF0F172A) : Colors.white)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: isOnline ? AppTheme.cardShadow : null,
-                  ),
-                  child: Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.travel_explore_rounded,
-                          size: 16,
-                          color: isOnline
-                              ? AppTheme.primaryColor
-                              : const Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Online Search',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: isOnline
-                                ? (isDark ? AppTheme.textLight : AppTheme.textDark)
-                                : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (int i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _LanguageToggleButton(
+                    label: options[i].value,
+                    isSelected: selectedLanguage.toLowerCase() ==
+                        options[i].value.toLowerCase(),
+                    activeBg: options[i].activeBg,
+                    dotColor: options[i].dotColor,
+                    onTap: () => onToggle(options[i].value),
                   ),
                 ),
-              ),
-            ),
-          ],
-        ),
+              ],
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 4. Reusable Horizontal Filter Pill Bar (Language & Genre)
-class _HorizontalFilterBar extends StatelessWidget {
-  final List<String> options;
-  final String selectedOption;
-  final ValueChanged<String> onSelected;
-  final bool usePrimaryAccent;
-  final double height;
+class _LanguageToggleButton extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final Color activeBg;
+  final Color dotColor;
+  final VoidCallback onTap;
 
-  const _HorizontalFilterBar({
-    required this.options,
-    required this.selectedOption,
-    required this.onSelected,
-    this.usePrimaryAccent = false,
-    this.height = 42,
+  const _LanguageToggleButton({
+    required this.label,
+    required this.isSelected,
+    required this.activeBg,
+    required this.dotColor,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return SizedBox(
-      height: height,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: options.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final option = options[index];
-          final isSelected = option == selectedOption;
-          final activeBg = usePrimaryAccent
-              ? AppTheme.primaryColor
-              : (isDark ? Colors.white : const Color(0xFF0F172A));
-          final activeFg = usePrimaryAccent
-              ? Colors.white
-              : (isDark ? const Color(0xFF0F172A) : Colors.white);
-
-          return InkWell(
-            onTap: () => onSelected(option),
-            borderRadius: BorderRadius.circular(20),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? activeBg
-                    : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Center(
-                child: Text(
-                  option,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected
-                        ? activeFg
-                        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: Material(
+        color: isSelected ? activeBg : AppTheme.surfaceColor(context),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: isSelected ? activeBg : AppTheme.borderColor(context),
+            width: isSelected ? 1.8 : 1.0,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 50),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 17,
+                      color: Colors.white,
+                    )
+                  else
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: isSelected
+                            ? Colors.white
+                            : AppTheme.primaryTextColor(context),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
-/// 5. Song List Item Widget with Title, Artist, Genre, Key, In-Library Status, and Delete Action
+/// 5. Clean Elevated Song Card (Language + Inline Key on left; single clear action on right; no BPM)
 class _SongListItem extends ConsumerWidget {
   final Song song;
   final bool isOnlineSearch;
@@ -844,255 +1310,190 @@ class _SongListItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
+    final accent = AppTheme.accentColor(context);
     final isSavedAsync = ref.watch(isSongSavedProvider(song));
     final isSaved = song.isLocal || (isSavedAsync.value ?? false);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          child: Row(
-            children: [
-              // Leading Song Cover Photo
-              SongCoverImage(
-                thumbnailUrl: song.thumbnailUrl,
-                title: song.title,
-                genre: song.genre,
-                youtubeUrl: song.youtubeUrl,
-              ),
-              const SizedBox(width: 12),
-              // Body: Song Title, Artist & Genre
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      song.title,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? AppTheme.textLight : const Color(0xFF0F172A),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      song.artist,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.normal,
-                        color: const Color(0xFF64748B),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Builder(
-                          builder: (context) {
-                            final language = SongLanguageHelper.resolveLanguage(song);
-                            final Color badgeColor = switch (language) {
-                              SongLanguageHelper.bisaya => const Color(0xFF0D9488),
-                              SongLanguageHelper.tagalog => const Color(0xFF7C3AED),
-                              _ => AppTheme.primaryColor,
-                            };
-                            return Container(
-                              margin: const EdgeInsets.only(right: 6),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: badgeColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                language,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: badgeColor,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        if (song.genre != null && song.genre!.isNotEmpty) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF334155).withValues(alpha: 0.6)
-                                  : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              song.genre!,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        if (song.bpm != null) ...[
-                          Text(
-                            '${song.bpm} BPM',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              color: const Color(0xFF94A3B8),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Right side: Key Badge, In-Library Indicator, and Delete / Add Actions
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF135BEC).withValues(alpha: 0.15)
-                          : const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'KEY: ${song.originalKey.toUpperCase()}',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.primaryColor,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (isSaved)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          size: 15,
-                          color: Color(0xFF10B981),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'In Library',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF10B981),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        InkWell(
-                          onTap: onDeleteFromLibrary,
-                          borderRadius: BorderRadius.circular(6),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4.0),
-                            child: Icon(
-                              Icons.delete_outline_rounded,
-                              size: 17,
-                              color: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.8) : const Color(0xFFEF4444),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    InkWell(
-                      onTap: onAddToLibrary,
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.add_rounded,
-                              size: 14,
-                              color: AppTheme.primaryColor,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              'Add',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.primaryColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+    final language = SongLanguageHelper.resolveLanguage(song);
+    final Color langColor = switch (language) {
+      SongLanguageHelper.bisaya =>
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+      SongLanguageHelper.tagalog =>
+        isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+      _ => accent,
+    };
 
-/// 6. Floating Action Button Widget
-class _AddSongFab extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _AddSongFab({
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
-      width: 54,
-      height: 54,
-      decoration: const BoxDecoration(
-        color: AppTheme.primaryColor,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Color.fromRGBO(59, 130, 246, 0.35),
-            offset: Offset(0, 10),
-            blurRadius: 15,
-            spreadRadius: -3,
-          ),
-        ],
-      ),
+      decoration: AppTheme.cardDecoration(context, borderRadius: 14),
       child: Material(
         color: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          onTap: onPressed,
-          customBorder: const CircleBorder(),
-          child: const Center(
-            child: Icon(
-              Icons.add_rounded,
-              color: Colors.white,
-              size: 28,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(
+              children: [
+                // Leading Cover Art
+                SongCoverImage(
+                  thumbnailUrl: song.thumbnailUrl,
+                  title: song.title,
+                  genre: song.genre,
+                  youtubeUrl: song.youtubeUrl,
+                ),
+                const SizedBox(width: 12),
+
+                // Body: Song Title, Artist, and Clean Read-Only Metadata (Language + Key)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        song.title,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primaryTextColor(context),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        song.artist,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.secondaryTextColor(context),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 7),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  langColor.withValues(alpha: isDark ? 0.16 : 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              language,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: langColor,
+                              ),
+                            ),
+                          ),
+                          if (song.originalKey.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.elevatedSurfaceColor(context),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Key ${song.originalKey.trim()}',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.secondaryTextColor(context),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+
+                // Right side: Strictly ONE clear action
+                if (isOnlineSearch) ...[
+                  if (isSaved)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981)
+                            .withValues(alpha: isDark ? 0.16 : 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 15,
+                            color: AppTheme.successColor(context),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Saved',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.successColor(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: onAddToLibrary,
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Save'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accent,
+                        backgroundColor:
+                            accent.withValues(alpha: isDark ? 0.12 : 0.06),
+                        side: BorderSide(
+                          color: accent.withValues(alpha: 0.4),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: const Size(0, 38),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        textStyle: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ] else ...[
+                  IconButton(
+                    tooltip: 'Remove from library',
+                    onPressed: onDeleteFromLibrary,
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: AppTheme.dangerColor(context).withValues(alpha: 0.85),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -1104,76 +1505,93 @@ class _AddSongFab extends StatelessWidget {
 /// Empty State Widget
 class _EmptySongListState extends StatelessWidget {
   final String query;
-  final String category;
+  final String selectedLanguage;
   final bool isOnlineSearch;
   final VoidCallback onSwitchToOnline;
+  final VoidCallback onSearchAllLanguages;
 
   const _EmptySongListState({
     required this.query,
-    required this.category,
+    required this.selectedLanguage,
     required this.isOnlineSearch,
     required this.onSwitchToOnline,
+    required this.onSearchAllLanguages,
   });
 
   @override
   Widget build(BuildContext context) {
+    final hasLanguageFilter = selectedLanguage != 'All';
+
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              isOnlineSearch ? Icons.cloud_off_rounded : Icons.search_off_rounded,
-              size: 60,
-              color: AppTheme.textSlate.withValues(alpha: 0.5),
+              isOnlineSearch
+                  ? Icons.search_off_rounded
+                  : Icons.library_music_outlined,
+              size: 54,
+              color: AppTheme.secondaryTextColor(context).withValues(alpha: 0.55),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Text(
-              isOnlineSearch ? 'No Songs Found Online' : 'No Songs in Local Library',
+              isOnlineSearch
+                  ? (hasLanguageFilter
+                      ? 'No $selectedLanguage Songs Found Online'
+                      : 'No Songs Found Online')
+                  : (hasLanguageFilter
+                      ? 'No $selectedLanguage Songs in Library'
+                      : 'No Songs in Library'),
+              textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppTheme.textLight
-                    : AppTheme.textDark,
+                color: AppTheme.primaryTextColor(context),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               !isOnlineSearch
                   ? (query.isNotEmpty
-                      ? 'No songs in your library match "$query". Try searching the online music catalog!'
-                      : 'Your local song library is empty. Discover songs online to add them.')
+                      ? 'No saved songs match "$query". Try Online Search or show all languages.'
+                      : hasLanguageFilter
+                          ? 'No $selectedLanguage songs saved yet. Switch to Online Search to add some!'
+                          : 'Your song library is empty. Switch to Online Search to discover worship songs.')
                   : (query.isNotEmpty
-                      ? 'No online songs match "$query". Try searching with another song title or artist.'
-                      : 'No songs found starting with this letter. Try selecting another letter or clearing filter.'),
+                      ? 'No ${hasLanguageFilter ? '$selectedLanguage ' : ''}online songs match "$query".'
+                      : 'Tap the highlighted language again to view all songs.'),
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,
-                color: AppTheme.textSlate,
+                color: AppTheme.secondaryTextColor(context),
               ),
             ),
-            if (!isOnlineSearch) ...[
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.center,
-                children: [
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                if (hasLanguageFilter)
                   ElevatedButton.icon(
-                    onPressed: () => context.push('/songs/new'),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Create Custom Song'),
+                    onPressed: onSearchAllLanguages,
+                    icon: const Icon(Icons.translate_rounded, size: 18),
+                    label: Text(
+                      query.isNotEmpty
+                          ? 'Search All Languages'
+                          : 'Show All Languages',
+                    ),
                   ),
+                if (!isOnlineSearch)
                   OutlinedButton.icon(
                     onPressed: onSwitchToOnline,
                     icon: const Icon(Icons.travel_explore_rounded, size: 18),
                     label: const Text('Search Online'),
                   ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ],
         ),
       ),

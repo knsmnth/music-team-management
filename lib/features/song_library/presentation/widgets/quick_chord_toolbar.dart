@@ -77,7 +77,7 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF141C2F) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Add Chord to Bar',
@@ -160,13 +160,13 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
     return Container(
       height: 48,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+        color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9),
         border: Border(
           top: BorderSide(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
           ),
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            color: isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0),
           ),
         ),
       ),
@@ -201,7 +201,7 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
                 Container(
                   width: 1,
                   height: 24,
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                  color: isDark ? const Color(0xFF23304A) : const Color(0xFFCBD5E1),
                 ),
                 const SizedBox(width: 8),
 
@@ -232,7 +232,7 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      color: isDark ? const Color(0xFF141C2F) : Colors.white,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: AppTheme.primaryColor.withValues(alpha: 0.6),
@@ -276,12 +276,12 @@ class _QuickChordToolbarState extends State<QuickChordToolbar> {
                 decoration: BoxDecoration(
                   color: _isDeleteMode
                       ? const Color(0xFFEF4444).withValues(alpha: 0.15)
-                      : (isDark ? const Color(0xFF1E293B) : Colors.white),
+                      : (isDark ? const Color(0xFF141C2F) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: _isDeleteMode
                         ? const Color(0xFFEF4444)
-                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        : (isDark ? const Color(0xFF23304A) : const Color(0xFFE2E8F0)),
                   ),
                 ),
                 child: Row(
@@ -347,12 +347,12 @@ class _ChordChip extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isDeleteMode
                     ? const Color(0xFFEF4444).withValues(alpha: 0.12)
-                    : (isDark ? const Color(0xFF1E293B) : Colors.white),
+                    : (isDark ? const Color(0xFF141C2F) : Colors.white),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isDeleteMode
                       ? const Color(0xFFEF4444)
-                      : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      : (isDark ? const Color(0xFF23304A) : const Color(0xFFCBD5E1)),
                   width: 1.2,
                 ),
                 boxShadow: [
