@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:worship_management/core/config/supabase_config.dart';
 import 'package:worship_management/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:worship_management/features/auth/domain/entities/auth_session_event.dart';
 import 'package:worship_management/features/auth/domain/providers/auth_provider.dart';
 import 'package:worship_management/features/auth/domain/repositories/auth_repository.dart';
 import 'package:worship_management/features/profile/domain/entities/team_role.dart';
@@ -83,6 +84,9 @@ class _HangingAuthRepository implements AuthRepository {
   int getCurrentUserCalls = 0;
 
   @override
+  Stream<AuthSessionEvent> get authEvents => const Stream.empty();
+
+  @override
   Future<UserProfile?> getCurrentUser() {
     getCurrentUserCalls++;
     return Completer<UserProfile?>().future;
@@ -92,6 +96,24 @@ class _HangingAuthRepository implements AuthRepository {
   Future<UserProfile> login({required String email, required String password}) async {
     throw UnimplementedError();
   }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email, String? redirectTo}) async {}
+
+  @override
+  Future<UserProfile> updatePassword({required String newPassword}) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> changePassword({
+    required String email,
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
+  @override
+  Future<void> verifyAuthTokenHash({required String tokenHash, required String type}) async {}
 
   @override
   Future<void> logout() async {}

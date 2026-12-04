@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/errors/failures.dart';
@@ -5,10 +7,20 @@ import '../../../../core/services/local_user_cache_service.dart';
 import '../../../profile/domain/entities/team_role.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../data/repositories/auth_repository_impl.dart';
+import '../entities/auth_callback_info.dart';
+import '../entities/auth_session_event.dart';
 import '../repositories/auth_repository.dart';
 
 /// Optional preloaded cached user injected at startup to avoid an initial route flash.
 final initialCachedUserProvider = Provider<UserProfile?>((ref) => null);
+
+/// Initial auth callback parameters captured on Web before Supabase clears URL query/hash params.
+final initialAuthCallbackInfoProvider = Provider<AuthCallbackInfo>(
+  (ref) => const AuthCallbackInfo.none(),
+);
+
+/// True when startup already established a Supabase password recovery session.
+final initialPasswordRecoveryModeProvider = Provider<bool>((ref) => false);
 
 /// Loading state for authentication operations
 final authLoadingProvider = StateProvider<bool>((ref) => false);
@@ -16,24 +28,86 @@ final authLoadingProvider = StateProvider<bool>((ref) => false);
 /// Error state containing recent authentication failure messages
 final authErrorProvider = StateProvider<String?>((ref) => null);
 
+/// True while the user has landed via a Supabase password recovery link and must set a new password.
+final passwordRecoveryModeProvider = StateProvider<bool>(
+  (ref) => ref.watch(initialPasswordRecoveryModeProvider),
+);
+
+/// Holds any error encountered while processing a password recovery or magic link callback.
+final authCallbackErrorProvider = StateProvider<String?>(
+  (ref) => ref.watch(initialAuthCallbackInfoProvider).errorMessage,
+);
+
 class AuthNotifier extends Notifier<UserProfile?> {
+  static const String _localAdminId = '00000000-0000-4000-a000-000000000000';
+
   late final AuthRepository _repository;
+  StreamSubscription<AuthSessionEvent>? _authEventsSub;
   int _authEpoch = 0;
   bool _isDisposed = false;
 
   @override
   UserProfile? build() {
     _isDisposed = false;
-    ref.onDispose(() {
-      _isDisposed = true;
-    });
+    _authEventsSub?.cancel();
     _repository = ref.watch(authRepositoryProvider);
     final preloadedUser = ref.watch(initialCachedUserProvider);
+
+    _authEventsSub = _repository.authEvents.listen((event) {
+      unawaited(_handleAuthEvent(event));
+    });
+
+    ref.onDispose(() {
+      _isDisposed = true;
+      _authEventsSub?.cancel();
+      _authEventsSub = null;
+    });
+
     _checkInitialAuth(
       expectedEpoch: _authEpoch,
       hasPreloadedUser: preloadedUser != null,
     );
     return preloadedUser;
+  }
+
+  Future<void> _handleAuthEvent(AuthSessionEvent event) async {
+    if (_isDisposed) return;
+
+    switch (event.type) {
+      case AuthSessionEventType.passwordRecovery:
+        ref.read(authCallbackErrorProvider.notifier).state = null;
+        ref.read(passwordRecoveryModeProvider.notifier).state = true;
+        await _syncCurrentUserFromRemote();
+      case AuthSessionEventType.signedIn:
+        ref.read(authCallbackErrorProvider.notifier).state = null;
+        await _syncCurrentUserFromRemote();
+      case AuthSessionEventType.userUpdated:
+        await _syncCurrentUserFromRemote();
+      case AuthSessionEventType.signedOut:
+        // Do not wipe a local preset Admin session that has no Supabase auth token.
+        if (state?.id == _localAdminId) return;
+        ref.read(passwordRecoveryModeProvider.notifier).state = false;
+        await LocalUserCacheService.clearCache();
+        if (_isDisposed) return;
+        state = null;
+      case AuthSessionEventType.authError:
+        ref.read(authCallbackErrorProvider.notifier).state =
+            event.message ?? 'Unable to verify this authentication link. Please request a new one.';
+    }
+  }
+
+  Future<void> _syncCurrentUserFromRemote() async {
+    final expectedEpoch = ++_authEpoch;
+    try {
+      final user = await _repository
+          .getCurrentUser()
+          .timeout(SupabaseConfig.requestTimeout);
+      if (_isDisposed || _authEpoch != expectedEpoch) return;
+      if (user != null) {
+        state = user;
+        await LocalUserCacheService.cacheUserProfile(user);
+      }
+    } catch (_) {}
   }
 
   Future<void> _checkInitialAuth({
@@ -70,6 +144,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
     _authEpoch++;
     ref.read(authLoadingProvider.notifier).state = true;
     ref.read(authErrorProvider.notifier).state = null;
+    ref.read(authCallbackErrorProvider.notifier).state = null;
 
     if (email.trim().toLowerCase() == 'admin@church.org') {
       return loginAsAdmin();
@@ -77,6 +152,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
 
     try {
       final user = await _repository.login(email: email, password: password);
+      ref.read(passwordRecoveryModeProvider.notifier).state = false;
       state = user;
       await LocalUserCacheService.cacheUserProfile(user);
       ref.read(authLoadingProvider.notifier).state = false;
@@ -101,6 +177,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
     _authEpoch++;
     ref.read(authLoadingProvider.notifier).state = true;
     ref.read(authErrorProvider.notifier).state = null;
+    ref.read(authCallbackErrorProvider.notifier).state = null;
 
     try {
       final user = await _repository.register(
@@ -108,6 +185,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
         email: email,
         password: password,
       );
+      ref.read(passwordRecoveryModeProvider.notifier).state = false;
       state = user;
       await LocalUserCacheService.cacheUserProfile(user);
       ref.read(authLoadingProvider.notifier).state = false;
@@ -123,16 +201,122 @@ class AuthNotifier extends Notifier<UserProfile?> {
     }
   }
 
+  /// Sends a Supabase password recovery email with the platform-appropriate redirect URL.
+  /// Returns `null` on success, or an error message string on failure.
+  Future<String?> sendPasswordResetEmail(String email) async {
+    try {
+      await _repository.sendPasswordResetEmail(
+        email: email.trim(),
+        redirectTo: SupabaseConfig.authCallbackRedirectUrl,
+      );
+      return null;
+    } on Failure catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Unable to send reset email. Please try again.';
+    }
+  }
+
+  /// Completes a password recovery flow by updating the password, keeping the
+  /// user signed in, refreshing their profile, and exiting recovery mode.
+  /// Returns `null` on success, or an error message string on failure.
+  Future<String?> completePasswordRecovery({
+    required String newPassword,
+  }) async {
+    _authEpoch++;
+    ref.read(authLoadingProvider.notifier).state = true;
+    ref.read(authErrorProvider.notifier).state = null;
+
+    try {
+      final user = await _repository.updatePassword(newPassword: newPassword);
+      state = user;
+      await LocalUserCacheService.cacheUserProfile(user);
+      ref.read(passwordRecoveryModeProvider.notifier).state = false;
+      ref.read(authCallbackErrorProvider.notifier).state = null;
+      ref.read(authLoadingProvider.notifier).state = false;
+      return null;
+    } on Failure catch (e) {
+      ref.read(authLoadingProvider.notifier).state = false;
+      return e.message;
+    } catch (e) {
+      ref.read(authLoadingProvider.notifier).state = false;
+      return 'Failed to update password. Please try again.';
+    }
+  }
+
+  /// Verifies current password and updates to [newPassword] for an active signed-in user.
+  /// Returns `null` on success, or an error message string on failure.
+  Future<String?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final activeUser = state;
+    if (activeUser == null) {
+      return 'You must be signed in to change your password.';
+    }
+    if (activeUser.id == _localAdminId) {
+      return 'The built-in demo Admin account does not have a Supabase password to update.';
+    }
+
+    try {
+      await _repository.changePassword(
+        email: activeUser.email,
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      return null;
+    } on Failure catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Failed to change password. Please try again.';
+    }
+  }
+
+  /// Verifies a `token_hash` auth callback link (recovery or magic link).
+  /// Returns `null` on success, or an error message string on failure.
+  Future<String?> verifyTokenHash({
+    required String tokenHash,
+    required String type,
+  }) async {
+    try {
+      ref.read(authCallbackErrorProvider.notifier).state = null;
+      await _repository.verifyAuthTokenHash(
+        tokenHash: tokenHash,
+        type: type,
+      );
+      if (type.toLowerCase() == 'recovery') {
+        ref.read(passwordRecoveryModeProvider.notifier).state = true;
+      }
+      await _syncCurrentUserFromRemote();
+      return null;
+    } on Failure catch (e) {
+      ref.read(authCallbackErrorProvider.notifier).state = e.message;
+      return e.message;
+    } catch (e) {
+      const msg = 'Unable to verify this authentication link. Please request a new one.';
+      ref.read(authCallbackErrorProvider.notifier).state = msg;
+      return msg;
+    }
+  }
+
+  /// Cancels an active password recovery flow and signs out the recovery session.
+  Future<void> cancelPasswordRecovery() async {
+    ref.read(passwordRecoveryModeProvider.notifier).state = false;
+    ref.read(authCallbackErrorProvider.notifier).state = null;
+    await logout();
+  }
+
   /// Preset Helper for Admin Account (Full access, no restrictions)
   Future<bool> loginAsAdmin() async {
     _authEpoch++;
     final adminUser = UserProfile(
-      id: '00000000-0000-4000-a000-000000000000',
+      id: _localAdminId,
       name: 'System Admin',
       email: 'admin@church.org',
       roles: {TeamRole.musicDirector, TeamRole.pastor, TeamRole.worshipLeader},
       profileImageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
     );
+    ref.read(passwordRecoveryModeProvider.notifier).state = false;
     state = adminUser;
     await LocalUserCacheService.cacheUserProfile(adminUser);
     ref.read(authLoadingProvider.notifier).state = false;
@@ -170,6 +354,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
       await LocalUserCacheService.clearCache();
     } finally {
       state = null;
+      ref.read(passwordRecoveryModeProvider.notifier).state = false;
       ref.read(authLoadingProvider.notifier).state = false;
       ref.read(authErrorProvider.notifier).state = null;
     }

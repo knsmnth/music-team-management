@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../profile/data/models/user_profile_model.dart';
 import '../../../profile/domain/entities/user_profile.dart';
+import '../../domain/entities/auth_callback_info.dart';
+import '../../domain/entities/auth_session_event.dart';
 
 abstract class AuthRemoteDataSource {
+  Stream<AuthSessionEvent> get authEvents;
+
   Future<UserProfile> login({
     required String email,
     required String password,
@@ -14,6 +20,26 @@ abstract class AuthRemoteDataSource {
     required String name,
     required String email,
     required String password,
+  });
+
+  Future<void> sendPasswordResetEmail({
+    required String email,
+    String? redirectTo,
+  });
+
+  Future<UserProfile> updatePassword({
+    required String newPassword,
+  });
+
+  Future<void> changePassword({
+    required String email,
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  Future<void> verifyAuthTokenHash({
+    required String tokenHash,
+    required String type,
   });
 
   Future<void> logout();
@@ -26,6 +52,40 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
 
   SupabaseAuthRemoteDataSource({SupabaseClient? client})
       : _client = client ?? Supabase.instance.client;
+
+  @override
+  Stream<AuthSessionEvent> get authEvents {
+    return _client.auth.onAuthStateChange.transform(
+      StreamTransformer<AuthState, AuthSessionEvent>.fromHandlers(
+        handleData: (authState, sink) {
+          switch (authState.event) {
+            case AuthChangeEvent.passwordRecovery:
+              sink.add(const AuthSessionEvent.passwordRecovery());
+            case AuthChangeEvent.signedIn:
+              sink.add(const AuthSessionEvent.signedIn());
+            case AuthChangeEvent.signedOut:
+              sink.add(const AuthSessionEvent.signedOut());
+            case AuthChangeEvent.userUpdated:
+              sink.add(const AuthSessionEvent.userUpdated());
+            default:
+              break;
+          }
+        },
+        handleError: (error, stackTrace, sink) {
+          final friendly = error is AuthException
+              ? AuthCallbackInfo.formatAuthCallbackError(
+                  error: error.code,
+                  errorCode: error.statusCode,
+                  errorDescription: error.message,
+                )
+              : AuthCallbackInfo.formatAuthCallbackError(
+                  errorDescription: error.toString(),
+                );
+          sink.add(AuthSessionEvent.authError(friendly));
+        },
+      ),
+    );
+  }
 
   @override
   Future<UserProfile> register({
@@ -115,6 +175,137 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Authentication error: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({
+    required String email,
+    String? redirectTo,
+  }) async {
+    try {
+      await _client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: redirectTo,
+      );
+    } on AuthException catch (e) {
+      throw ServerException(message: e.message);
+    } catch (e) {
+      throw ServerException(message: 'Failed to send password reset email: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<UserProfile> updatePassword({
+    required String newPassword,
+  }) async {
+    try {
+      final response = await _client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+      final user = response.user ?? _client.auth.currentUser;
+      if (user == null) {
+        throw const ServerException(
+          message: 'Your recovery session has expired. Please request a new reset link.',
+        );
+      }
+
+      final profile = await getCurrentUser();
+      if (profile != null) {
+        return profile;
+      }
+
+      return UserProfile(
+        id: user.id,
+        name: user.userMetadata?['name'] as String? ?? user.email ?? 'User',
+        email: user.email ?? '',
+        roles: const {},
+      );
+    } on AuthException catch (e) {
+      throw ServerException(message: e.message);
+    } on ServerException {
+      rethrow;
+    } catch (e) {
+      throw ServerException(message: 'Failed to update password: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String email,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      // Re-authenticate first to prove the user knows their current password.
+      try {
+        await _client.auth.signInWithPassword(
+          email: email.trim(),
+          password: currentPassword,
+        );
+      } on AuthException catch (e) {
+        final msg = e.message.toLowerCase();
+        if (msg.contains('invalid login credentials') || msg.contains('invalid')) {
+          throw const ServerException(message: 'Current password is incorrect.');
+        }
+        throw ServerException(message: e.message);
+      }
+
+      await _client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+    } on AuthException catch (e) {
+      throw ServerException(message: e.message);
+    } on ServerException {
+      rethrow;
+    } catch (e) {
+      throw ServerException(message: 'Failed to change password: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> verifyAuthTokenHash({
+    required String tokenHash,
+    required String type,
+  }) async {
+    try {
+      final otpType = _mapOtpType(type);
+      await _client.auth.verifyOTP(
+        tokenHash: tokenHash,
+        type: otpType,
+      );
+    } on AuthException catch (e) {
+      throw ServerException(
+        message: AuthCallbackInfo.formatAuthCallbackError(
+          error: e.code,
+          errorCode: e.statusCode,
+          errorDescription: e.message,
+        ),
+      );
+    } catch (e) {
+      throw ServerException(
+        message: AuthCallbackInfo.formatAuthCallbackError(
+          errorDescription: e.toString(),
+        ),
+      );
+    }
+  }
+
+  OtpType _mapOtpType(String rawType) {
+    switch (rawType.toLowerCase()) {
+      case 'recovery':
+        return OtpType.recovery;
+      case 'magiclink':
+        return OtpType.magiclink;
+      case 'signup':
+        return OtpType.signup;
+      case 'email_change':
+        return OtpType.emailChange;
+      case 'invite':
+        return OtpType.invite;
+      case 'email':
+      default:
+        return OtpType.email;
     }
   }
 

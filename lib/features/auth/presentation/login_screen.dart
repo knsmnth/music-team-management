@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/providers/auth_provider.dart';
+import 'widgets/forgot_password_dialog.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -44,7 +45,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isLoading = ref.watch(authLoadingProvider);
-    final errorMessage = ref.watch(authErrorProvider);
+    final errorMessage = ref.watch(authErrorProvider) ?? ref.watch(authCallbackErrorProvider);
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0B1326) : AppTheme.backgroundColorLight,
@@ -185,14 +186,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 children: [
                                   _buildLabel('Password', isDark),
                                   GestureDetector(
-                                    onTap: () {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Contact your Music Director or Admin to reset your password.'),
-                                          duration: Duration(seconds: 3),
-                                        ),
-                                      );
-                                    },
+                                    onTap: () => showForgotPasswordDialog(
+                                      context,
+                                      ref,
+                                      initialEmail: _emailController.text,
+                                    ),
                                     child: Text(
                                       'Forgot password?',
                                       style: GoogleFonts.plusJakartaSans(
