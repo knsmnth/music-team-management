@@ -9,7 +9,7 @@ void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
 
   group('Placeholder & Hint Text Opacity Tests', () {
-    test('LightTheme inputDecorationTheme has lessened hint text opacity', () {
+    testWidgets('LightTheme inputDecorationTheme has lessened hint text opacity', (tester) async {
       final theme = AppTheme.lightTheme;
       final hintStyle = theme.inputDecorationTheme.hintStyle;
       expect(hintStyle, isNotNull);
@@ -18,7 +18,7 @@ void main() {
       expect(hintStyle.color!.a, lessThan(0.6));
     });
 
-    test('DarkTheme inputDecorationTheme has lessened hint text opacity', () {
+    testWidgets('DarkTheme inputDecorationTheme has lessened hint text opacity', (tester) async {
       final theme = AppTheme.darkTheme;
       final hintStyle = theme.inputDecorationTheme.hintStyle;
       expect(hintStyle, isNotNull);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../responsive/responsive_breakpoints.dart';
+import '../responsive/responsive_layout.dart';
 import '../theme/app_theme.dart';
 import '../utils/pwa_install_helper.dart';
 
@@ -47,12 +49,12 @@ class _PwaInstallBannerState extends State<PwaInstallBanner> {
     if (!_visible) return const SizedBox.shrink();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isTabletOrLarger = context.isTabletOrLarger;
     return Material(
-      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+      color: isDark ? const Color(0xFF141C2F) : const Color(0xFFEFF6FF),
       child: SafeArea(
         bottom: false,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
@@ -60,38 +62,44 @@ class _PwaInstallBannerState extends State<PwaInstallBanner> {
               ),
             ),
           ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.ios_share_rounded,
-                  size: 18,
-                  color: AppTheme.primaryColor,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Install Bansay on iPhone: tap Share in Safari, then "Add to Home Screen".',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? AppTheme.textLight : AppTheme.textDark,
+          child: ResponsiveCenter(
+            maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.ios_share_rounded,
+                    size: 18,
+                    color: AppTheme.primaryColor,
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Dismiss',
-                onPressed: _dismiss,
-                icon: const Icon(Icons.close_rounded, size: 18),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isTabletOrLarger
+                        ? 'Install Bansay on iPad: tap Share in Safari, then "Add to Home Screen".'
+                        : 'Install Bansay on iPhone: tap Share in Safari, then "Add to Home Screen".',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Dismiss',
+                  onPressed: _dismiss,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
           ),
         ),
       ),

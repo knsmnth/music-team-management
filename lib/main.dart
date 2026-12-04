@@ -7,6 +7,7 @@ import 'core/config/url_strategy.dart';
 import 'core/router/app_router.dart';
 import 'core/services/local_user_cache_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode_provider.dart';
 import 'features/auth/domain/entities/auth_callback_info.dart';
 import 'features/auth/domain/providers/auth_provider.dart';
 import 'features/song_library/data/datasources/local_song_data_source.dart';
@@ -64,12 +65,13 @@ class WorshipManagementApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(goRouterProvider);
+    final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
       title: 'Bansay',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       routerConfig: router,
     );
   }
