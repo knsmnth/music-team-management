@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/responsive/responsive_breakpoints.dart';
+import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
@@ -57,14 +59,46 @@ class SetlistsGalleryScreen extends ConsumerWidget {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            physics: const BouncingScrollPhysics(),
-            itemCount: setlists.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              final setlist = setlists[index];
-              return _GallerySetlistCard(setlist: setlist);
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final gutter = ResponsiveBreakpoints.gutterForWidth(width);
+              final columns = ResponsiveBreakpoints.columnsForWidth(
+                width,
+                twoColMinWidth: 640,
+                threeColMinWidth: 1080,
+                maxColumns: 3,
+              );
+
+              if (columns == 1) {
+                return ListView.separated(
+                  padding: EdgeInsets.all(gutter),
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: setlists.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 16),
+                  itemBuilder: (context, index) {
+                    return _GallerySetlistCard(setlist: setlists[index]);
+                  },
+                );
+              }
+
+              return ResponsiveCenter(
+                maxWidth: ResponsiveBreakpoints.maxCanvasWidth,
+                child: GridView.builder(
+                  padding: EdgeInsets.all(gutter),
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: setlists.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisExtent: 196,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                  ),
+                  itemBuilder: (context, index) {
+                    return _GallerySetlistCard(setlist: setlists[index]);
+                  },
+                ),
+              );
             },
           );
         },
@@ -100,7 +134,7 @@ class _GallerySetlistCard extends ConsumerWidget {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          backgroundColor: isDark ? const Color(0xFF141C2F) : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
             children: [

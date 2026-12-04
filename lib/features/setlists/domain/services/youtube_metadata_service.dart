@@ -61,6 +61,8 @@ class YoutubeMetadataService {
   static Future<SetlistVideoAttachment> createAttachmentFromUrl(
     String url, {
     String? customTitle,
+    String? songId,
+    String? songTitle,
     String? addedBy,
   }) async {
     final videoId = extractVideoId(url);
@@ -69,7 +71,7 @@ class YoutubeMetadataService {
 
     String resolvedTitle = customTitle?.trim() ?? '';
     if (resolvedTitle.isEmpty) {
-      resolvedTitle = await fetchVideoTitle(url);
+      resolvedTitle = await fetchVideoTitle(url, defaultTitle: songTitle);
     }
 
     final cleanUrl = validVideoId.isNotEmpty
@@ -82,6 +84,37 @@ class YoutubeMetadataService {
       title: resolvedTitle,
       thumbnailUrl: thumbnail,
       videoId: validVideoId.isNotEmpty ? validVideoId : null,
+      songId: songId,
+      songTitle: songTitle,
+      addedBy: addedBy,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  /// Synchronously builds a [SetlistVideoAttachment] for instant auto-detection
+  /// when a song with saved YouTube links is added to a Setlist lineup.
+  static SetlistVideoAttachment createAttachmentSync({
+    required String url,
+    required String title,
+    String? songId,
+    String? songTitle,
+    String? addedBy,
+  }) {
+    final videoId = extractVideoId(url);
+    final validVideoId = videoId ?? '';
+    final cleanUrl = validVideoId.isNotEmpty
+        ? 'https://www.youtube.com/watch?v=$validVideoId'
+        : url.trim();
+    return SetlistVideoAttachment(
+      id: 'vid_${DateTime.now().microsecondsSinceEpoch}_${validVideoId.isNotEmpty ? validVideoId : cleanUrl.hashCode.abs()}',
+      url: cleanUrl,
+      title: title.trim().isNotEmpty
+          ? title.trim()
+          : (songTitle ?? 'YouTube Reference'),
+      thumbnailUrl: validVideoId.isNotEmpty ? getThumbnailUrl(validVideoId) : null,
+      videoId: validVideoId.isNotEmpty ? validVideoId : null,
+      songId: songId,
+      songTitle: songTitle,
       addedBy: addedBy,
       createdAt: DateTime.now(),
     );

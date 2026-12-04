@@ -9,6 +9,8 @@ class SetlistVideoAttachment {
   final String title;
   final String? thumbnailUrl;
   final String? videoId;
+  final String? songId;
+  final String? songTitle;
   final String? addedBy;
   final DateTime createdAt;
 
@@ -18,6 +20,8 @@ class SetlistVideoAttachment {
     required this.title,
     this.thumbnailUrl,
     this.videoId,
+    this.songId,
+    this.songTitle,
     this.addedBy,
     required this.createdAt,
   });
@@ -28,6 +32,8 @@ class SetlistVideoAttachment {
     String? title,
     String? thumbnailUrl,
     String? videoId,
+    String? songId,
+    String? songTitle,
     String? addedBy,
     DateTime? createdAt,
   }) {
@@ -37,6 +43,8 @@ class SetlistVideoAttachment {
       title: title ?? this.title,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       videoId: videoId ?? this.videoId,
+      songId: songId ?? this.songId,
+      songTitle: songTitle ?? this.songTitle,
       addedBy: addedBy ?? this.addedBy,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -49,6 +57,8 @@ class SetlistVideoAttachment {
       'title': title,
       'thumbnail_url': thumbnailUrl,
       'video_id': videoId,
+      'song_id': songId,
+      'song_title': songTitle,
       'added_by': addedBy,
       'created_at': createdAt.toIso8601String(),
     };
@@ -61,11 +71,29 @@ class SetlistVideoAttachment {
       title: json['title'] as String? ?? 'YouTube Reference Video',
       thumbnailUrl: json['thumbnail_url'] as String? ?? json['thumbnailUrl'] as String?,
       videoId: json['video_id'] as String? ?? json['videoId'] as String?,
+      songId: json['song_id'] as String? ?? json['songId'] as String?,
+      songTitle: json['song_title'] as String? ?? json['songTitle'] as String?,
       addedBy: json['added_by'] as String? ?? json['addedBy'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
     );
+  }
+
+  bool matchesSong(Song song) {
+    if (songId != null &&
+        songId!.trim().isNotEmpty &&
+        song.id.trim().isNotEmpty &&
+        songId!.trim() == song.id.trim()) {
+      return true;
+    }
+    if (songTitle != null &&
+        songTitle!.trim().isNotEmpty &&
+        song.title.trim().isNotEmpty &&
+        songTitle!.trim().toLowerCase() == song.title.trim().toLowerCase()) {
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -75,10 +103,17 @@ class SetlistVideoAttachment {
           runtimeType == other.runtimeType &&
           id == other.id &&
           url == other.url &&
-          title == other.title;
+          title == other.title &&
+          songId == other.songId &&
+          songTitle == other.songTitle;
 
   @override
-  int get hashCode => id.hashCode ^ url.hashCode ^ title.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      url.hashCode ^
+      title.hashCode ^
+      (songId?.hashCode ?? 0) ^
+      (songTitle?.hashCode ?? 0);
 }
 
 @immutable
@@ -312,6 +347,10 @@ class Setlist {
   List<Song> get allSongs => categories.expand((c) => c.songs).toList();
   int get songCount => allSongs.length;
 
+  /// True when every category in this setlist has at least one song.
+  bool get isComplete =>
+      categories.isNotEmpty && categories.every((c) => c.songs.isNotEmpty);
+
   Setlist copyWith({
     String? id,
     String? eventId,
@@ -413,6 +452,31 @@ class Setlist {
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
+    );
+  }
+
+  /// Returns a copy of this setlist with the transpose offset updated for one specific song slot.
+  /// Never mutates or touches the global Song Library entry.
+  Setlist withSongTransposeOffset({
+    required String categoryId,
+    required int songIndex,
+    required int transposeOffset,
+  }) {
+    final clampedOffset = transposeOffset.clamp(-11, 11);
+    final updatedCategories = categories.map((cat) {
+      if (cat.id != categoryId || songIndex < 0 || songIndex >= cat.songs.length) {
+        return cat;
+      }
+      final updatedSongs = [...cat.songs];
+      updatedSongs[songIndex] = updatedSongs[songIndex].copyWith(
+        transposeOffset: clampedOffset,
+      );
+      return cat.copyWith(songs: updatedSongs);
+    }).toList();
+
+    return copyWith(
+      categories: updatedCategories,
+      updatedAt: DateTime.now(),
     );
   }
 
