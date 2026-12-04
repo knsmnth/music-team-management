@@ -11,6 +11,7 @@ import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/reset_password_screen.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/settings/presentation/pages/settings_page.dart';
 import '../../features/service_calendar/presentation/create_event_screen.dart';
 import '../../features/service_calendar/presentation/pages/calendar_page.dart';
 import '../../features/service_calendar/presentation/pages/event_detail_page.dart';
@@ -123,6 +124,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     errorBuilder: (context, state) {
+      if (state.uri.path == '/settings') {
+        return const SettingsPage();
+      }
       return _UnknownRouteRedirectScreen(uri: state.uri);
     },
     routes: [
@@ -146,6 +150,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/reset-password',
         builder: (context, state) => const ResetPasswordScreen(),
+      ),
+
+      // Global Settings Route (Fullscreen)
+      GoRoute(
+        path: '/settings',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const SettingsPage(),
       ),
 
       // Global Setlist Routes (Fullscreen)
@@ -218,7 +229,22 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
                       final songId = state.pathParameters['songId'] ?? '';
-                      final songExtra = state.extra is Song ? state.extra as Song : null;
+                      final extra = state.extra;
+                      if (extra is SongDetailRouteArgs) {
+                        return SongDetailPage(
+                          songId: songId,
+                          initialSong: extra.song,
+                          setlistTransposeScopeKey: extra.setlistTransposeScopeKey,
+                          setlistTitle: extra.setlistTitle,
+                          onTransposeChanged: extra.onTransposeChanged,
+                          setlistQueue: extra.setlistQueue,
+                          initialQueueIndex: extra.initialQueueIndex,
+                          pickerCategoryName: extra.pickerCategoryName,
+                          onAddToSetlistCategory: extra.onAddToSetlistCategory,
+                          setlistVideoAttachments: extra.setlistVideoAttachments,
+                        );
+                      }
+                      final songExtra = extra is Song ? extra : null;
                       return SongDetailPage(
                         songId: songId,
                         initialSong: songExtra,

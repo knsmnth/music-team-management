@@ -2,30 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:worship_management/core/theme/app_theme.dart';
 import 'package:worship_management/features/app_update/data/services/android_app_installer_channel.dart';
 import 'package:worship_management/features/app_update/data/services/app_update_preferences_service.dart';
 import 'package:worship_management/features/app_update/data/services/gdrive_update_service.dart';
 import 'package:worship_management/features/app_update/domain/entities/app_version_info.dart';
 import 'package:worship_management/features/app_update/domain/providers/app_update_provider.dart';
 import 'package:worship_management/features/auth/domain/providers/auth_provider.dart';
+import 'package:worship_management/features/notifications/domain/entities/notification_item.dart';
+import 'package:worship_management/features/notifications/domain/providers/notification_providers.dart';
 import 'package:worship_management/features/profile/domain/entities/team_role.dart';
 import 'package:worship_management/features/profile/domain/entities/user_profile.dart';
 import 'package:worship_management/features/profile/presentation/pages/profile_page.dart';
+import 'package:worship_management/features/service_calendar/data/repositories/event_repository_impl.dart';
+import 'package:worship_management/features/service_calendar/domain/entities/event.dart';
+import 'package:worship_management/features/setlists/data/repositories/setlist_repository_impl.dart';
+import 'package:worship_management/features/setlists/domain/entities/setlist.dart';
 
 class _TestAuthNotifier extends AuthNotifier {
   final UserProfile _initialUser;
-  int logoutCalls = 0;
 
   _TestAuthNotifier(this._initialUser);
 
   @override
   UserProfile? build() => _initialUser;
-
-  @override
-  Future<void> logout() async {
-    logoutCalls++;
-    state = null;
-  }
 }
 
 class _StubGdriveUpdateService extends GdriveUpdateService {
@@ -52,7 +52,7 @@ class _StubInstallerChannel implements AppInstallerChannel {
 
   @override
   Future<({String version, int buildNumber})> getInstalledAppVersion() async =>
-      (version: '1.0.0', buildNumber: 1);
+      (version: '1.0.2', buildNumber: 3);
 
   @override
   Future<void> installApk(String apkPath) async {}
@@ -69,23 +69,32 @@ void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
 
   Widget buildTestProfile({
-    required _TestAuthNotifier authNotifier,
+    required UserProfile user,
+    List<Event> events = const [],
+    List<NotificationItem> notifications = const [],
+    ThemeMode themeMode = ThemeMode.dark,
   }) {
     return ProviderScope(
       overrides: [
-        authProvider.overrideWith(() => authNotifier),
+        authProvider.overrideWith(() => _TestAuthNotifier(user)),
+        eventsStreamProvider.overrideWith((ref) async => events),
+        allSetlistsProvider.overrideWith((ref) async => const <Setlist>[]),
+        userNotificationsProvider.overrideWith((ref) async => notifications),
         gdriveUpdateServiceProvider.overrideWithValue(_StubGdriveUpdateService()),
         appUpdatePreferencesServiceProvider.overrideWithValue(_StubPreferencesService()),
         appInstallerChannelProvider.overrideWithValue(_StubInstallerChannel()),
       ],
-      child: const MaterialApp(
-        home: ProfilePage(),
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
+        home: const ProfilePage(),
       ),
     );
   }
 
-  group('ProfilePage Redesigned UI Tests', () {
-    testWidgets('renders compact horizontal header, role pills, and concise settings rows without overflow', (tester) async {
+  group('ProfilePage Personal Hub UI Tests', () {
+    testWidgets('renders auto-synced schedule, to-do, reminders and toggleable KPI filters without manual Add Task or Add Reminder buttons', (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -100,58 +109,87 @@ void main() {
           TeamRole.acousticGuitarist,
         },
       );
-      final authNotifier = _TestAuthNotifier(user);
 
-      await tester.pumpWidget(buildTestProfile(authNotifier: authNotifier));
+      final upcomingEvent = Event(
+        id: 'evt_sunday',
+        title: 'Sunday Morning Worship',
+        dateTime: DateTime.now().add(const Duration(days: 2)),
+        startTime: '9:00 AM',
+        endTime: '11:30 AM',
+        location: 'Main Sanctuary',
+        assignedMembers: {
+          TeamRole.worshipLeader: [user],
+        },
+        worshipLeader: user,
+      );
+
+      await tester.pumpWidget(
+        buildTestProfile(
+          user: user,
+          events: [upcomingEvent],
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('My Profile'), findsOneWidget);
+      expect(find.byTooltip('Settings'), findsOneWidget);
       expect(find.text('Pastor Alex'), findsOneWidget);
       expect(find.text('alex@church.org'), findsOneWidget);
-      expect(find.text('Music Director'), findsOneWidget);
-      expect(find.text('Worship Leader'), findsOneWidget);
-      expect(find.text('Acoustic Guitarist'), findsOneWidget);
 
-      expect(find.text('Music Director Controls'), findsOneWidget);
-      expect(find.text('Assign Team Member Duties'), findsOneWidget);
-      expect(find.text('Manage Available Team Roles'), findsOneWidget);
-      expect(find.text('Account Settings'), findsOneWidget);
-      expect(find.text('Send feedback or bug report'), findsOneWidget);
-      expect(find.text('App Updates'), findsOneWidget);
+      // No manual Add Task / Add Reminder buttons or redundant segmented bar
+      expect(find.text('Add Task'), findsNothing);
+      expect(find.text('Add Reminder'), findsNothing);
+      expect(find.text('All'), findsNothing);
+
+      // Auto-synced sections & Reminders -> Notifications action
+      expect(find.text('My Schedule'), findsOneWidget);
+      expect(find.text('Needs To Do'), findsOneWidget);
+      expect(find.text('Reminders'), findsAtLeastNWidgets(1));
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('Sunday Morning Worship'), findsWidgets);
+      expect(find.text('CONFIRM AVAILABILITY'), findsOneWidget);
+      expect(find.text('SETLIST NEEDED'), findsOneWidget);
+
+      // Tapping a KPI tile filters to that section and shows inline 'Show all' reset
+      await tester.tap(find.text('Schedule'));
+      await tester.pumpAndSettle();
+      expect(find.text('Show all'), findsOneWidget);
+      expect(find.text('My Schedule'), findsOneWidget);
+      expect(find.text('Needs To Do'), findsNothing);
+
+      // Tapping 'Show all' restores all sections
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Show all'), findsNothing);
+      expect(find.text('Needs To Do'), findsOneWidget);
+
+      // Tapping the active KPI tile again also resets the filter
+      await tester.tap(find.text('To-Do'));
+      await tester.pumpAndSettle();
+      expect(find.text('My Schedule'), findsNothing);
+      expect(find.text('Needs To Do'), findsOneWidget);
+
+      await tester.tap(find.text('To-Do'));
+      await tester.pumpAndSettle();
+      expect(find.text('My Schedule'), findsOneWidget);
     });
 
-    testWidgets('Log Out opens confirmation dialog and only logs out on confirm', (tester) async {
+    testWidgets('shows clean caught-up empty states without manual Add buttons when no events or reminders exist', (tester) async {
       final user = UserProfile(
-        id: 'u_member',
+        id: 'u_david',
         name: 'David Lee',
         email: 'david@church.org',
         roles: {TeamRole.drummer},
       );
-      final authNotifier = _TestAuthNotifier(user);
 
-      await tester.pumpWidget(buildTestProfile(authNotifier: authNotifier));
+      await tester.pumpWidget(buildTestProfile(user: user));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Log Out'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Log Out'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Are you sure you want to log out of your account?'), findsOneWidget);
-
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(authNotifier.logoutCalls, equals(0));
-
-      await tester.tap(find.text('Log Out'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Log Out'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(authNotifier.logoutCalls, equals(1));
+      expect(find.text('All caught up!'), findsOneWidget);
+      expect(find.text('No active reminders'), findsOneWidget);
+      expect(find.text('Add Task'), findsNothing);
+      expect(find.text('Add Personal Task'), findsNothing);
+      expect(find.text('Add Reminder'), findsNothing);
     });
   });
 }

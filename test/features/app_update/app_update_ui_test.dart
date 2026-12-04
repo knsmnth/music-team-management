@@ -13,7 +13,7 @@ import 'package:worship_management/features/app_update/presentation/widgets/upda
 import 'package:worship_management/features/auth/domain/providers/auth_provider.dart';
 import 'package:worship_management/features/profile/domain/entities/team_role.dart';
 import 'package:worship_management/features/profile/domain/entities/user_profile.dart';
-import 'package:worship_management/features/profile/presentation/pages/profile_page.dart';
+import 'package:worship_management/features/settings/presentation/pages/settings_page.dart';
 
 class _FakeGdriveUpdateService extends GdriveUpdateService {
   AppVersionInfo? nextVersion;
@@ -196,7 +196,7 @@ void main() {
             appInstallerChannelProvider.overrideWithValue(fakeInstaller),
           ],
           child: const MaterialApp(
-            home: ProfilePage(),
+            home: SettingsPage(),
           ),
         ),
       );
@@ -251,7 +251,7 @@ void main() {
             appInstallerChannelProvider.overrideWithValue(fakeInstaller),
           ],
           child: const MaterialApp(
-            home: ProfilePage(),
+            home: SettingsPage(),
           ),
         ),
       );
@@ -393,7 +393,7 @@ void main() {
             appInstallerChannelProvider.overrideWithValue(fakeInstaller),
           ],
           child: const MaterialApp(
-            home: ProfilePage(),
+            home: SettingsPage(),
           ),
         ),
       );

@@ -94,13 +94,15 @@ class UserProfile {
     String? email,
     Set<TeamRole>? roles,
     String? profileImageUrl,
+    bool clearProfileImageUrl = false,
   }) {
     return UserProfile(
       id: id ?? this.id,
       name: name ?? this.name,
       email: email ?? this.email,
       roles: roles ?? this.roles,
-      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      profileImageUrl:
+          clearProfileImageUrl ? null : (profileImageUrl ?? this.profileImageUrl),
     );
   }
 

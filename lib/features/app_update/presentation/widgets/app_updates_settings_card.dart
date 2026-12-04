@@ -20,54 +20,58 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
     final notifier = ref.read(appUpdateProvider.notifier);
     final isAndroidInAppInstallSupported =
         ref.watch(appInstallerChannelProvider).isAndroidInAppInstallSupported;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppTheme.isDarkMode(context);
+    final accent = AppTheme.accentColor(context);
     final hasUpdate = isAndroidInAppInstallSupported && state.hasAvailableUpdate;
     final latest = state.latestVersion;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'App Updates',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.4,
-                color: isDark ? AppTheme.textLight : AppTheme.textSlate,
-              ),
-            ),
-            if (hasUpdate) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Row(
+            children: [
+              Text(
+                'App Updates',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: AppTheme.secondaryTextColor(context),
                 ),
-                child: Text(
-                  'NEW',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryColor,
+              ),
+              if (hasUpdate) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'NEW',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: accent,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
         const SizedBox(height: 8),
         Material(
-          color: isDark ? AppTheme.cardColorDark : Colors.white,
+          color: AppTheme.surfaceColor(context),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
               color: hasUpdate
-                  ? AppTheme.primaryColor.withValues(alpha: 0.5)
-                  : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  ? accent.withValues(alpha: 0.5)
+                  : AppTheme.borderColor(context),
             ),
           ),
           child: Column(
@@ -81,9 +85,9 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                       height: 36,
                       decoration: BoxDecoration(
                         color: (hasUpdate
-                                ? AppTheme.primaryColor
-                                : const Color(0xFF10B981))
-                            .withValues(alpha: 0.12),
+                                ? accent
+                                : AppTheme.successColor(context))
+                            .withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
@@ -92,8 +96,8 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                             : Icons.verified_outlined,
                         size: 20,
                         color: hasUpdate
-                            ? AppTheme.primaryColor
-                            : const Color(0xFF10B981),
+                            ? accent
+                            : AppTheme.successColor(context),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -106,7 +110,7 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
-                              color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                              color: AppTheme.primaryTextColor(context),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -120,8 +124,8 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                               fontSize: 11,
                               color: isAndroidInAppInstallSupported &&
                                       state.status == AppUpdateStatus.error
-                                  ? const Color(0xFFEF4444)
-                                  : AppTheme.textSlate,
+                                  ? AppTheme.dangerColor(context)
+                                  : AppTheme.secondaryTextColor(context),
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -143,9 +147,8 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                         TextButton(
                           onPressed: () => notifier.checkForUpdates(),
                           style: TextButton.styleFrom(
-                            backgroundColor:
-                                AppTheme.primaryColor.withValues(alpha: 0.1),
-                            foregroundColor: AppTheme.primaryColor,
+                            backgroundColor: accent.withValues(alpha: 0.14),
+                            foregroundColor: accent,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 8,
@@ -168,13 +171,13 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
               ),
               if (isAndroidInAppInstallSupported) ...[
                 if (state.status == AppUpdateStatus.downloading) ...[
-                  const Divider(height: 1),
+                  Divider(height: 1, color: AppTheme.dividerColor(context)),
                   _buildDownloadingTile(state, notifier),
                 ] else if (state.status == AppUpdateStatus.awaitingPermission) ...[
-                  const Divider(height: 1),
+                  Divider(height: 1, color: AppTheme.dividerColor(context)),
                   _buildPermissionTile(notifier),
                 ] else if (hasUpdate && latest != null) ...[
-                  const Divider(height: 1),
+                  Divider(height: 1, color: AppTheme.dividerColor(context)),
                   _buildAvailableUpdateTile(
                     context: context,
                     isDark: isDark,
@@ -182,7 +185,7 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                     notifier: notifier,
                   ),
                 ],
-                const Divider(height: 1),
+                Divider(height: 1, color: AppTheme.dividerColor(context)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   child: Row(
@@ -191,13 +194,15 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.autorenew_rounded,
                           size: 20,
-                          color: Color(0xFF8B5CF6),
+                          color: isDark
+                              ? const Color(0xFFA78BFA)
+                              : const Color(0xFF7C3AED),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -210,7 +215,7 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                               style: GoogleFonts.plusJakartaSans(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
-                                color: isDark ? AppTheme.textLight : AppTheme.textDark,
+                                color: AppTheme.primaryTextColor(context),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -218,7 +223,7 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                               'Check for updates on app launch',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
-                                color: AppTheme.textSlate,
+                                color: AppTheme.secondaryTextColor(context),
                               ),
                             ),
                           ],
@@ -226,34 +231,39 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
                       ),
                       Switch.adaptive(
                         value: state.autoCheckEnabled,
-                        activeThumbColor: AppTheme.primaryColor,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: AppTheme.primaryColor,
                         onChanged: notifier.setAutoCheckEnabled,
                       ),
                     ],
                   ),
                 ),
                 if (state.status == AppUpdateStatus.error) ...[
-                  const Divider(height: 1),
+                  Divider(height: 1, color: AppTheme.dividerColor(context)),
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.open_in_new_rounded,
-                      color: AppTheme.textSlate,
+                      color: AppTheme.secondaryTextColor(context),
                     ),
                     title: Text(
                       'Open in Google Drive',
                       style: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
+                        color: AppTheme.primaryTextColor(context),
                       ),
                     ),
                     subtitle: Text(
                       'Download directly from the APP Update folder',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
-                        color: AppTheme.textSlate,
+                        color: AppTheme.secondaryTextColor(context),
                       ),
                     ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppTheme.secondaryTextColor(context),
+                    ),
                     onTap: notifier.openDriveFallback,
                   ),
                 ],
@@ -411,7 +421,7 @@ class AppUpdatesSettingsCard extends ConsumerWidget {
             style: GoogleFonts.plusJakartaSans(
               fontWeight: FontWeight.bold,
               fontSize: 14,
-              color: AppTheme.primaryColor,
+              color: AppTheme.accentColor(context),
             ),
           ),
           if (latest.releaseNotes.isNotEmpty) ...[
