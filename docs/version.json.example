@@ -1,9 +1,9 @@
 {
-  "version": "1.0.2",
-  "buildNumber": 3,
-  "apkFileName": "bansay-v1.0.2+3.apk",
+  "version": "1.0.3",
+  "buildNumber": 4,
+  "apkFileName": "bansay-v1.0.3+4.apk",
   "apkFileId": "",
   "apkDownloadUrl": "",
-  "releaseNotes": "- Fixed ChordPro preview so inserting chords keeps lyrics on the same line with chords stacked above\n- Auto-detect and convert pasted lyrics with chords directly into ChordPro\n- Added quick Paste button and clean plain-lyrics preview for custom songs",
+  "releaseNotes": "- Added dedicated Settings page with theme, account, and app update controls\n- Responsive adaptive layouts across mobile, tablet, and desktop screens\n- Improved YouTube song/setlist sync, profile photo editor, and password reset flow",
   "forceUpdate": false
 }
