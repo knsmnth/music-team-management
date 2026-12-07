@@ -209,9 +209,12 @@ class NotificationCenterModal extends ConsumerWidget {
               children: [
                 const Icon(Icons.auto_delete_outlined, size: 14, color: AppTheme.textSlate),
                 const SizedBox(width: 6),
-                Text(
-                  'Notifications automatically expire after 29 days.',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate, fontWeight: FontWeight.w500),
+                Flexible(
+                  child: Text(
+                    'Notifications automatically expire after 29 days.',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textSlate, fontWeight: FontWeight.w500),
+                  ),
                 ),
               ],
             ),
@@ -242,6 +245,18 @@ class NotificationCenterModal extends ConsumerWidget {
           icon: Icons.queue_music_rounded,
           actionLabel: hasSetlistId ? 'Open Setlist →' : 'Create Setlist →',
         );
+      case NotificationType.newMemberRegistered:
+        return const _NotificationStyle(
+          color: Color(0xFF6366F1),
+          icon: Icons.person_add_alt_1_rounded,
+          actionLabel: 'Assign Role →',
+        );
+      case NotificationType.roleAssigned:
+        return const _NotificationStyle(
+          color: Color(0xFF10B981),
+          icon: Icons.verified_user_rounded,
+          actionLabel: 'View Profile →',
+        );
       case NotificationType.general:
         return const _NotificationStyle(
           color: AppTheme.primaryColor,
@@ -258,6 +273,16 @@ class NotificationCenterModal extends ConsumerWidget {
   }
 
   String? _routeFor(NotificationItem item) {
+    if (item.type == NotificationType.newMemberRegistered) {
+      final target = item.targetUserId;
+      if (target != null && target.isNotEmpty) {
+        return '/settings?assignMemberId=${Uri.encodeComponent(target)}';
+      }
+      return '/settings';
+    }
+    if (item.type == NotificationType.roleAssigned) {
+      return '/profile';
+    }
     if (item.type == NotificationType.setlistAction &&
         item.setlistId != null &&
         item.setlistId!.isNotEmpty) {
@@ -310,7 +335,11 @@ class NotificationCenterModal extends ConsumerWidget {
             if (context.mounted) {
               Navigator.pop(context); // Close sheet
               if (targetRoute != null) {
-                context.push(targetRoute);
+                if (targetRoute == '/profile' || targetRoute == '/dashboard') {
+                  context.go(targetRoute);
+                } else {
+                  context.push(targetRoute);
+                }
               }
             }
           },

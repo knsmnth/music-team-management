@@ -13,6 +13,8 @@ import '../../../../core/widgets/user_avatar_view.dart';
 import '../../../app_update/domain/providers/app_update_provider.dart';
 import '../../../app_update/presentation/widgets/app_updates_settings_card.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
+import '../../../notifications/domain/providers/notification_providers.dart';
+import '../../../notifications/domain/services/role_assignment_notification_service.dart';
 import '../../../profile/data/datasources/supabase_profile_data_source.dart';
 import '../../../profile/data/datasources/supabase_team_role_data_source.dart';
 import '../../../profile/domain/entities/team_role.dart';
@@ -26,12 +28,20 @@ import '../../../service_calendar/data/repositories/event_repository_impl.dart';
 /// instant Appearance (System / Light / Dark) controls, Music Director tools,
 /// Account & Security actions, App Updates, Feedback, and Sign Out.
 class SettingsPage extends ConsumerStatefulWidget {
-  const SettingsPage({super.key});
+  final String? initialAssignMemberId;
+
+  const SettingsPage({
+    super.key,
+    this.initialAssignMemberId,
+  });
 
   /// Opens [SettingsPage] fullscreen reliably across both cold starts and
   /// hot-reloaded router instances (where a newly added `/settings` route may
   /// not yet exist in a cached [GoRouter] table).
-  static Future<void> open(BuildContext context) async {
+  static Future<void> open(
+    BuildContext context, {
+    String? initialAssignMemberId,
+  }) async {
     final router = GoRouter.maybeOf(context);
     final hasSettingsRoute = router != null &&
         router.configuration.routes.any(
@@ -39,14 +49,20 @@ class SettingsPage extends ConsumerStatefulWidget {
         );
 
     if (hasSettingsRoute) {
-      await router.push('/settings');
+      final path = (initialAssignMemberId != null &&
+              initialAssignMemberId.isNotEmpty)
+          ? '/settings?assignMemberId=${Uri.encodeComponent(initialAssignMemberId)}'
+          : '/settings';
+      await router.push(path);
       return;
     }
 
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/settings'),
-        builder: (_) => const SettingsPage(),
+        builder: (_) => SettingsPage(
+          initialAssignMemberId: initialAssignMemberId,
+        ),
       ),
     );
   }
@@ -56,14 +72,30 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
+  bool _handledInitialAssign = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(appUpdateProvider.notifier).initializeAndAutoCheck();
+        _maybeOpenInitialMemberAssignment();
       }
     });
+  }
+
+  void _maybeOpenInitialMemberAssignment() {
+    if (_handledInitialAssign) return;
+    final targetId = widget.initialAssignMemberId?.trim();
+    if (targetId == null || targetId.isEmpty) return;
+
+    final user = ref.read(authProvider);
+    if (user?.canAssignRoles != true) return;
+
+    _handledInitialAssign = true;
+    ref.invalidate(allProfilesProvider);
+    _openManageMemberRolesModal(preselectMemberId: targetId);
   }
 
   void _openAccountInfoModal(UserProfile user) {
@@ -515,7 +547,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  void _openManageMemberRolesModal() {
+  void _openManageMemberRolesModal({String? preselectMemberId}) {
+    bool didTriggerPreselect = false;
+
     showAdaptiveModalSheet(
       context: context,
       maxDialogWidth: 600,
@@ -527,9 +561,31 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             final profilesAsync = ref.watch(allProfilesProvider);
             final rawProfiles = profilesAsync.value ?? [];
             final profiles = List<UserProfile>.from(rawProfiles)
-              ..sort(
-                (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-              );
+              ..sort((a, b) {
+                final aUnassigned = !a.hasAssignedRole;
+                final bUnassigned = !b.hasAssignedRole;
+                if (aUnassigned != bUnassigned) {
+                  return aUnassigned ? -1 : 1;
+                }
+                return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+              });
+
+            if (!didTriggerPreselect &&
+                preselectMemberId != null &&
+                preselectMemberId.isNotEmpty &&
+                profiles.isNotEmpty) {
+              final matched = profiles
+                  .where((p) => p.id == preselectMemberId)
+                  .firstOrNull;
+              if (matched != null) {
+                didTriggerPreselect = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    _openToggleMemberRoleDialog(matched);
+                  }
+                });
+              }
+            }
 
             return Container(
               height: adaptiveModalHeight(context, phoneFactor: 0.8, maxDesktopHeight: 660),
@@ -575,7 +631,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ],
                   ),
                   Text(
-                    'Music Director / Admin Duty Assignment Panel (Alphabetical Order)',
+                    'Music Director / Admin Duty Assignment Panel (Unassigned First)',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       color: accent,
@@ -616,6 +672,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
+                                    if (!member.hasAssignedRole) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.warningColor(context)
+                                              .withValues(alpha: 0.16),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          'Needs Role',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color:
+                                                AppTheme.warningColor(context),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                     if (isSelf) ...[
                                       const SizedBox(width: 6),
                                       Container(
@@ -745,8 +824,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
+                    final previousRoles = Set<TeamRole>.from(member.roles);
                     final updatedMember = member.copyWith(roles: currentRoles);
-                    if (member.id == ref.read(authProvider)?.id) {
+                    final activeActor = ref.read(authProvider);
+                    if (member.id == activeActor?.id) {
                       ref
                           .read(authProvider.notifier)
                           .updateActiveProfile(updatedMember);
@@ -754,7 +835,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     await ref
                         .read(supabaseProfileDataSourceProvider)
                         .upsertProfile(updatedMember);
+                    await ref
+                        .read(roleAssignmentNotificationServiceProvider)
+                        .notifyUserOfRoleAssignment(
+                          updatedMember: updatedMember,
+                          previousRoles: previousRoles,
+                          assignedBy: activeActor,
+                        );
                     ref.read(profilesRefreshTriggerProvider.notifier).state++;
+                    ref.read(notificationsRefreshTriggerProvider.notifier).state++;
                     ref.invalidate(allProfilesProvider);
                     if (dialogContext.mounted) {
                       Navigator.of(dialogContext).pop();
@@ -1174,6 +1263,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: Navigator.of(context).canPop()
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => context.go('/dashboard'),
+              ),
         title: Text(
           'Settings',
           style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),

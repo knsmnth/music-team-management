@@ -65,6 +65,47 @@ class NotificationService {
     }
   }
 
+  /// Show an in-app banner to Music Directors/Admins when a new member signs up and needs a role.
+  void showNewMemberBanner({
+    required String memberId,
+    required String memberName,
+  }) {
+    final context = rootNavigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      final route = memberId.isNotEmpty
+          ? '/settings?assignMemberId=${Uri.encodeComponent(memberId)}'
+          : '/settings';
+      _showNotificationBanner(
+        context: context,
+        title: 'New Member Joined',
+        body: '$memberName created an account and needs a team role assignment.',
+        targetRoute: route,
+        icon: Icons.person_add_alt_1_rounded,
+        accentColor: const Color(0xFF6366F1),
+        actionLabel: 'Assign Role',
+      );
+    }
+  }
+
+  /// Show an in-app banner when a user's roles have been assigned or updated by a Music Director.
+  void showRoleAssignedBanner({
+    required String title,
+    required String body,
+  }) {
+    final context = rootNavigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      _showNotificationBanner(
+        context: context,
+        title: title,
+        body: body,
+        targetRoute: '/profile',
+        icon: Icons.verified_user_rounded,
+        accentColor: const Color(0xFF10B981),
+        actionLabel: 'View Profile',
+      );
+    }
+  }
+
   /// Show in-app notification banner at top of screen
   void _showNotificationBanner({
     required BuildContext context,
@@ -173,7 +214,11 @@ class NotificationService {
   void handleRouteTap(String route) {
     final context = rootNavigatorKey.currentContext;
     if (context != null && context.mounted) {
-      context.go(route);
+      if (route.startsWith('/settings')) {
+        context.push(route);
+      } else {
+        context.go(route);
+      }
     }
   }
 

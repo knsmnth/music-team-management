@@ -69,7 +69,11 @@ class SupabaseNotificationDataSourceImpl implements SupabaseNotificationDataSour
   }) {
     final deduped = <String, NotificationItem>{};
     for (final item in items) {
-      final key = '${item.type.valueName}|${item.eventId ?? ''}|${item.setlistId ?? ''}|${item.title}';
+      final extraKey = item.type == NotificationType.roleAssigned
+          ? item.id
+          : (item.targetUserId ?? '');
+      final key =
+          '${item.type.valueName}|${item.eventId ?? ''}|${item.setlistId ?? ''}|$extraKey|${item.title}';
       final existing = deduped[key];
       if (existing == null ||
           (existing.userId != preferredUserId && item.userId == preferredUserId)) {
@@ -107,10 +111,26 @@ class SupabaseNotificationDataSourceImpl implements SupabaseNotificationDataSour
 
     try {
       final supabase = client ?? Supabase.instance.client;
-      await supabase
-          .from('notifications')
-          .upsert(itemToStore.toJson(), onConflict: 'id')
-          .timeout(SupabaseConfig.requestTimeout);
+      final payload = itemToStore.toJson();
+      try {
+        await supabase
+            .from('notifications')
+            .upsert(payload, onConflict: 'id')
+            .timeout(SupabaseConfig.requestTimeout);
+      } on PostgrestException catch (pgError) {
+        // Fallback if target_user_id column migration has not been applied yet
+        if (payload.containsKey('target_user_id') &&
+            pgError.message.toLowerCase().contains('target_user_id')) {
+          final legacyPayload = Map<String, dynamic>.from(payload)
+            ..remove('target_user_id');
+          await supabase
+              .from('notifications')
+              .upsert(legacyPayload, onConflict: 'id')
+              .timeout(SupabaseConfig.requestTimeout);
+        } else {
+          rethrow;
+        }
+      }
       debugPrint('[SupabaseNotificationDataSource] Dispatched notification: ${itemToStore.title}');
     } catch (e) {
       debugPrint('[SupabaseNotificationDataSource] Error inserting notification: $e');

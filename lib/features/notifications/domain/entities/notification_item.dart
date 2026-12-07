@@ -5,6 +5,8 @@ enum NotificationType {
   scheduleCreated,
   setlistAction,
   setlistReminder,
+  newMemberRegistered,
+  roleAssigned,
   general;
 
   static NotificationType fromString(String? value) {
@@ -21,6 +23,14 @@ enum NotificationType {
       case 'setlist_action':
       case 'setlist':
         return NotificationType.setlistAction;
+      case 'newmemberregistered':
+      case 'new_member_registered':
+      case 'newmember':
+        return NotificationType.newMemberRegistered;
+      case 'roleassigned':
+      case 'role_assigned':
+      case 'roleupdated':
+        return NotificationType.roleAssigned;
       case 'general':
         return NotificationType.general;
       case 'eventassignment':
@@ -39,6 +49,10 @@ enum NotificationType {
         return 'setlistReminder';
       case NotificationType.setlistAction:
         return 'setlistAction';
+      case NotificationType.newMemberRegistered:
+        return 'newMemberRegistered';
+      case NotificationType.roleAssigned:
+        return 'roleAssigned';
       case NotificationType.general:
         return 'general';
       case NotificationType.eventAssignment:
@@ -56,6 +70,7 @@ class NotificationItem {
   final NotificationType type;
   final String? eventId;
   final String? setlistId;
+  final String? targetUserId;
   final bool isRead;
   final DateTime createdAt;
 
@@ -67,6 +82,7 @@ class NotificationItem {
     this.type = NotificationType.eventAssignment,
     this.eventId,
     this.setlistId,
+    this.targetUserId,
     this.isRead = false,
     required this.createdAt,
   });
@@ -85,6 +101,7 @@ class NotificationItem {
     NotificationType? type,
     String? eventId,
     String? setlistId,
+    String? targetUserId,
     bool? isRead,
     DateTime? createdAt,
   }) {
@@ -96,6 +113,7 @@ class NotificationItem {
       type: type ?? this.type,
       eventId: eventId ?? this.eventId,
       setlistId: setlistId ?? this.setlistId,
+      targetUserId: targetUserId ?? this.targetUserId,
       isRead: isRead ?? this.isRead,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -110,6 +128,7 @@ class NotificationItem {
       type: NotificationType.fromString(json['type'] as String?),
       eventId: json['event_id'] as String? ?? json['eventId'] as String?,
       setlistId: json['setlist_id'] as String? ?? json['setlistId'] as String?,
+      targetUserId: json['target_user_id'] as String? ?? json['targetUserId'] as String?,
       isRead: json['is_read'] as bool? ?? json['isRead'] as bool? ?? false,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
@@ -126,6 +145,7 @@ class NotificationItem {
       'type': type.valueName,
       'event_id': eventId,
       'setlist_id': setlistId,
+      if (targetUserId != null) 'target_user_id': targetUserId,
       'is_read': isRead,
       'created_at': createdAt.toIso8601String(),
     };
@@ -143,6 +163,7 @@ class NotificationItem {
           type == other.type &&
           eventId == other.eventId &&
           setlistId == other.setlistId &&
+          targetUserId == other.targetUserId &&
           isRead == other.isRead &&
           createdAt == other.createdAt;
 
@@ -155,6 +176,7 @@ class NotificationItem {
       type.hashCode ^
       eventId.hashCode ^
       setlistId.hashCode ^
+      targetUserId.hashCode ^
       isRead.hashCode ^
       createdAt.hashCode;
 }
