@@ -36,12 +36,14 @@ Navigate to **Supabase Dashboard → Authentication → Email Templates**. For e
 
 | # | Supabase Dashboard Tab | Subject Heading | Source HTML File | Supabase Variables Used |
 | - | --- | --- | --- | --- |
-| 1 | **Confirm sign up** | `Confirm your Bansay account` | [`supabase/templates/confirm_signup.html`](../supabase/templates/confirm_signup.html) | `{{ .ConfirmationURL }}` |
-| 2 | **Invite user** | `You're invited to join Bansay` | [`supabase/templates/invite_user.html`](../supabase/templates/invite_user.html) | `{{ .ConfirmationURL }}` |
-| 3 | **Magic link** | `Your Bansay sign-in link` | [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) | `{{ .ConfirmationURL }}` |
-| 4 | **Change email address** | `Confirm your new Bansay email address` | [`supabase/templates/change_email.html`](../supabase/templates/change_email.html) | `{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .NewEmail }}` |
-| 5 | **Reset password** | `Reset your Bansay password` | [`supabase/templates/reset_password.html`](../supabase/templates/reset_password.html) | `{{ .ConfirmationURL }}` |
+| 1 | **Confirm sign up** | `Confirm your Bansay account` | [`supabase/templates/confirm_signup.html`](../supabase/templates/confirm_signup.html) | `{{ .SiteURL }}`, `{{ .TokenHash }}` (`type=signup`) |
+| 2 | **Invite user** | `You're invited to join Bansay` | [`supabase/templates/invite_user.html`](../supabase/templates/invite_user.html) | `{{ .SiteURL }}`, `{{ .TokenHash }}` (`type=invite`) |
+| 3 | **Magic link** | `Your Bansay sign-in link` | [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) | `{{ .SiteURL }}`, `{{ .TokenHash }}` (`type=magiclink`) |
+| 4 | **Change email address** | `Confirm your new Bansay email address` | [`supabase/templates/change_email.html`](../supabase/templates/change_email.html) | `{{ .SiteURL }}`, `{{ .TokenHash }}`, `{{ .Email }}`, `{{ .NewEmail }}` (`type=email_change`) |
+| 5 | **Reset password** | `Reset your Bansay password` | [`supabase/templates/reset_password.html`](../supabase/templates/reset_password.html) | `{{ .SiteURL }}`, `{{ .TokenHash }}` (`type=recovery`) |
 | 6 | **Reauthentication** | `Your Bansay verification code` | [`supabase/templates/reauthentication.html`](../supabase/templates/reauthentication.html) | `{{ .Token }}` |
+
+> **Why `token_hash` links?** Linking directly to `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=...` with a 1-tap confirmation button prevents email security scanners (Gmail / Outlook Safe Links) from pre-clicking and expiring links before the user taps them, and works reliably across different devices and browsers (e.g. signing up on Android and clicking the email in Chrome).
 
 > **Using Supabase CLI?** If your local project is linked (`supabase link --project-ref mbnmbcsehdsmcipiywip`), you can also sync `supabase/config.toml` directly with:
 > ```bash
