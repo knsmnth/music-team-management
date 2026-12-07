@@ -7,6 +7,7 @@ import '../../../core/responsive/adaptive_modal.dart';
 import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/pending_role_access_gate.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 import '../../auth/domain/providers/auth_provider.dart';
 import '../../notifications/domain/providers/notification_providers.dart';
@@ -52,6 +53,14 @@ class _SetlistBuilderScreenState extends ConsumerState<SetlistBuilderScreen> {
   UserProfile? _safeCurrentUser() {
     try {
       return ref.read(authProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  UserProfile? _safeWatchedCurrentUser() {
+    try {
+      return ref.watch(authProvider);
     } catch (_) {
       return null;
     }
@@ -1292,6 +1301,23 @@ class _SetlistBuilderScreenState extends ConsumerState<SetlistBuilderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = _safeWatchedCurrentUser();
+    if (currentUser != null && !currentUser.hasAssignedRole) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            'Setlist Builder',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => _exitBuilder(context),
+          ),
+        ),
+        body: const PendingRoleAccessGate(featureTitle: 'Setlist Builder'),
+      );
+    }
+
     final effectiveKey = widget.eventId.isNotEmpty
         ? widget.eventId
         : (_selectedEventId ?? 'new_setlist');

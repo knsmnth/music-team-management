@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,7 @@ import '../../features/profile/domain/entities/user_profile.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
 import '../constants/app_assets.dart';
 import '../responsive/responsive_breakpoints.dart';
+import '../services/realtime_sync_service.dart';
 import '../theme/app_theme.dart';
 import 'pwa_install_banner.dart';
 import 'user_avatar_view.dart';
@@ -33,17 +35,21 @@ class MainScaffoldWithNavBar extends ConsumerStatefulWidget {
 }
 
 class _MainScaffoldWithNavBarState
-    extends ConsumerState<MainScaffoldWithNavBar> {
+    extends ConsumerState<MainScaffoldWithNavBar>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        final currentUser = ref.read(authProvider);
+        ref.read(realtimeSyncServiceProvider).syncForUser(currentUser);
         ref.read(appUpdateProvider.notifier).initializeAndAutoCheck();
         ref
             .read(scheduleNotificationServiceProvider)
             .checkAndDispatchThreeDayReminders(
-              currentUser: ref.read(authProvider),
+              currentUser: currentUser,
             )
             .then((dispatched) {
           if (dispatched > 0 && mounted) {
@@ -55,8 +61,31 @@ class _MainScaffoldWithNavBarState
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.read(realtimeSyncServiceProvider).syncNow();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final updateState = ref.watch(appUpdateProvider);
+
+    ref.listen<UserProfile?>(authProvider, (previous, next) {
+      final syncService = ref.read(realtimeSyncServiceProvider);
+      syncService.syncForUser(next);
+      if (previous != null &&
+          next != null &&
+          !setEquals(previous.roles, next.roles)) {
+        syncService.refreshDependentProviders();
+      }
+    });
 
     ref.listen<AppUpdateState>(appUpdateProvider, (previous, next) {
       final triggered = next.shouldShowStartupPrompt &&

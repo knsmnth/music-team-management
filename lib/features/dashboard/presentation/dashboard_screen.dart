@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/responsive/responsive_layout.dart';
+import '../../../core/services/realtime_sync_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/user_avatar_view.dart';
 import '../../auth/domain/providers/auth_provider.dart';
@@ -222,8 +223,49 @@ class _DashboardBrandHeader extends ConsumerWidget {
 }
 
 /// Unassigned Role Banner for newly registered users
-class _UnassignedRoleBanner extends StatelessWidget {
+class _UnassignedRoleBanner extends ConsumerStatefulWidget {
   const _UnassignedRoleBanner();
+
+  @override
+  ConsumerState<_UnassignedRoleBanner> createState() =>
+      _UnassignedRoleBannerState();
+}
+
+class _UnassignedRoleBannerState extends ConsumerState<_UnassignedRoleBanner> {
+  bool _isChecking = false;
+
+  Future<void> _refreshStatus() async {
+    if (_isChecking) return;
+    setState(() => _isChecking = true);
+    try {
+      await ref.read(realtimeSyncServiceProvider).syncNow();
+      if (!mounted) return;
+      final updated = ref.read(authProvider);
+      if (updated != null && updated.hasAssignedRole) {
+        final roleNames = updated.roles.map((r) => r.displayName).toList()
+          ..sort();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Role assigned (${roleNames.join(', ')})! Calendar and setlists unlocked.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Still waiting for a Music Director to assign your role.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isChecking = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -246,6 +288,74 @@ class _UnassignedRoleBanner extends StatelessWidget {
                 color: const Color(0xFFD97706),
                 fontWeight: FontWeight.w600,
                 height: 1.3,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton.icon(
+            onPressed: _isChecking ? null : _refreshStatus,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFD97706),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: _isChecking
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFFD97706),
+                    ),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 16),
+            label: Text(
+              _isChecking ? 'Checking' : 'Check',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashboardLockedSectionCard extends StatelessWidget {
+  final String message;
+
+  const _DashboardLockedSectionCard({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.cardColorDark : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.lock_clock_rounded,
+            color: AppTheme.warningColor(context),
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.secondaryTextColor(context),
               ),
             ),
           ),
@@ -564,6 +674,8 @@ class _RecentSongLists extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
+    final isLocked = user != null && !user.hasAssignedRole;
     final setlistsAsync = ref.watch(allSetlistsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -585,23 +697,30 @@ class _RecentSongLists extends ConsumerWidget {
                 ),
               ),
             ),
-            TextButton(
-              onPressed: () {
-                context.push('/setlists');
-              },
-              child: Text(
-                'View All',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.accentColor(context),
+            if (!isLocked)
+              TextButton(
+                onPressed: () {
+                  context.push('/setlists');
+                },
+                child: Text(
+                  'View All',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.accentColor(context),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 8),
-        setlistsAsync.when(
+        if (isLocked)
+          const _DashboardLockedSectionCard(
+            message:
+                'Setlists will unlock as soon as a Music Director assigns your team role.',
+          )
+        else
+          setlistsAsync.when(
           data: (setlists) {
             if (setlists.isEmpty) {
               return Container(
@@ -818,6 +937,8 @@ class _UpcomingServices extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
+    final isLocked = user != null && !user.hasAssignedRole;
     final eventsAsync = ref.watch(eventsStreamProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -839,23 +960,30 @@ class _UpcomingServices extends ConsumerWidget {
                 ),
               ),
             ),
-            TextButton(
-              onPressed: () {
-                context.go('/calendar');
-              },
-              child: Text(
-                'Full Calendar',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.accentColor(context),
+            if (!isLocked)
+              TextButton(
+                onPressed: () {
+                  context.go('/calendar');
+                },
+                child: Text(
+                  'Full Calendar',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.accentColor(context),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 8),
-        eventsAsync.when(
+        if (isLocked)
+          const _DashboardLockedSectionCard(
+            message:
+                'Upcoming services and calendar access will unlock after your role is assigned.',
+          )
+        else
+          eventsAsync.when(
           data: (events) {
             if (events.isEmpty) {
               return Container(

@@ -9,6 +9,7 @@ import '../../../core/responsive/adaptive_modal.dart';
 import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/pending_role_access_gate.dart';
 import '../../auth/domain/providers/auth_provider.dart';
 import '../data/repositories/event_repository_impl.dart';
 import '../domain/entities/event.dart';
@@ -41,7 +42,11 @@ class ServiceCalendarScreen extends ConsumerWidget {
             )
           : null,
       body: SafeArea(
-        child: LayoutBuilder(
+        child: (currentUser != null && !hasRole)
+            ? const PendingRoleAccessGate(
+                featureTitle: 'Service Calendar',
+              )
+            : LayoutBuilder(
           builder: (context, constraints) {
             final isSplitCalendar =
                 constraints.maxWidth >= ResponsiveBreakpoints.splitMedium;

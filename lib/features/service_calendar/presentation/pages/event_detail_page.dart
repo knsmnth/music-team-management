@@ -8,6 +8,7 @@ import '../../../../core/responsive/adaptive_modal.dart';
 import '../../../../core/responsive/responsive_breakpoints.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/pending_role_access_gate.dart';
 import '../../../../core/widgets/user_avatar_view.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
 import '../../../notifications/domain/providers/notification_providers.dart';
@@ -402,10 +403,32 @@ class EventDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentUser = ref.watch(authProvider);
+    if (currentUser != null && !currentUser.hasAssignedRole) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            'Service Details',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/dashboard');
+              }
+            },
+          ),
+        ),
+        body: const PendingRoleAccessGate(featureTitle: 'Service Details'),
+      );
+    }
+
     final eventAsync = ref.watch(eventByIdProvider(eventId));
     final setlistAsync = ref.watch(setlistByEventIdProvider(eventId));
     final allProfilesAsync = ref.watch(allProfilesProvider);
-    final currentUser = ref.watch(authProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(

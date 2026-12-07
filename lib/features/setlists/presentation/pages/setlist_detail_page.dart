@@ -8,6 +8,7 @@ import '../../../../core/responsive/adaptive_modal.dart';
 import '../../../../core/responsive/responsive_breakpoints.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/pending_role_access_gate.dart';
 import '../../../../core/widgets/user_avatar_view.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
@@ -914,8 +915,30 @@ class _SetlistDetailPageState extends ConsumerState<SetlistDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final setlistAsync = ref.watch(setlistByIdProvider(widget.setlistId));
     final currentUser = ref.watch(authProvider);
+    if (currentUser != null && !currentUser.hasAssignedRole) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            'Setlist Details',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/dashboard');
+              }
+            },
+          ),
+        ),
+        body: const PendingRoleAccessGate(featureTitle: 'Setlist Details'),
+      );
+    }
+
+    final setlistAsync = ref.watch(setlistByIdProvider(widget.setlistId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(

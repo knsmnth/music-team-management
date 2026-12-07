@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/responsive/responsive_breakpoints.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/pending_role_access_gate.dart';
 import '../../../auth/domain/providers/auth_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../data/repositories/setlist_repository_impl.dart';
@@ -17,6 +18,7 @@ class SetlistsGalleryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentUser = ref.watch(authProvider);
     final setlistsAsync = ref.watch(allSetlistsProvider);
 
     return Scaffold(
@@ -36,7 +38,9 @@ class SetlistsGalleryScreen extends ConsumerWidget {
           },
         ),
       ),
-      body: setlistsAsync.when(
+      body: (currentUser != null && !currentUser.hasAssignedRole)
+          ? const PendingRoleAccessGate(featureTitle: 'Worship Setlists')
+          : setlistsAsync.when(
         data: (setlists) {
           if (setlists.isEmpty) {
             return Center(
