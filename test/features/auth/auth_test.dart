@@ -10,12 +10,14 @@ import 'package:worship_management/core/errors/failures.dart';
 import 'package:worship_management/core/router/app_router.dart';
 import 'package:worship_management/core/theme/app_theme.dart';
 import 'package:worship_management/features/auth/domain/entities/auth_callback_info.dart';
+import 'package:worship_management/features/auth/domain/entities/auth_registration_result.dart';
 import 'package:worship_management/features/auth/domain/entities/auth_session_event.dart';
 import 'package:worship_management/features/auth/domain/providers/auth_provider.dart';
 import 'package:worship_management/features/auth/domain/repositories/auth_repository.dart';
 import 'package:worship_management/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:worship_management/features/auth/presentation/auth_callback_screen.dart';
 import 'package:worship_management/features/auth/presentation/login_screen.dart';
+import 'package:worship_management/features/auth/presentation/register_screen.dart';
 import 'package:worship_management/features/auth/presentation/reset_password_screen.dart';
 import 'package:worship_management/features/profile/domain/entities/team_role.dart';
 import 'package:worship_management/features/profile/domain/entities/user_profile.dart';
@@ -23,6 +25,9 @@ import 'package:worship_management/features/profile/domain/entities/user_profile
 class MockAuthRepository implements AuthRepository {
   UserProfile? currentUser;
   bool shouldFail = false;
+  bool requireEmailConfirmationOnRegister = false;
+  String? lastRegisterRedirectTo;
+  String? lastResentEmail;
   String? lastResetEmail;
   String? lastResetRedirectTo;
   String? lastUpdatedPassword;
@@ -30,6 +35,7 @@ class MockAuthRepository implements AuthRepository {
   String? lastChangedNewPassword;
   String? lastVerifiedTokenHash;
   String? lastVerifiedOtpType;
+  int verifyTokenHashCalls = 0;
   final StreamController<AuthSessionEvent> _authEventsController =
       StreamController<AuthSessionEvent>.broadcast();
 
@@ -71,22 +77,41 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<UserProfile> register({
+  Future<AuthRegistrationResult> register({
     required String name,
     required String email,
     required String password,
+    String? emailRedirectTo,
   }) async {
     if (shouldFail || password.length < 6) {
       throw const ServerFailure('Registration failed: invalid input');
     }
 
-    currentUser = UserProfile(
+    lastRegisterRedirectTo = emailRedirectTo;
+    final profile = UserProfile(
       id: 'user_reg_01',
       name: name,
       email: email,
       roles: const {},
     );
-    return currentUser!;
+    if (!requireEmailConfirmationOnRegister) {
+      currentUser = profile;
+    }
+    return AuthRegistrationResult(
+      user: profile,
+      requiresEmailConfirmation: requireEmailConfirmationOnRegister,
+    );
+  }
+
+  @override
+  Future<void> resendSignupConfirmationEmail({
+    required String email,
+    String? emailRedirectTo,
+  }) async {
+    if (shouldFail) {
+      throw const ServerFailure('Rate limit exceeded');
+    }
+    lastResentEmail = email;
   }
 
   @override
@@ -136,6 +161,7 @@ class MockAuthRepository implements AuthRepository {
     required String tokenHash,
     required String type,
   }) async {
+    verifyTokenHashCalls++;
     if (shouldFail) {
       throw const ServerFailure('This link has expired or has already been used.');
     }
@@ -681,6 +707,117 @@ void main() {
 
       expect(mockRepo.lastResetEmail, 'alex@church.org');
       expect(find.textContaining('Password reset link sent to alex@church.org'), findsOneWidget);
+    });
+
+    test('register with email confirmation required records pending email without signing in', () async {
+      final mockRepo = MockAuthRepository()..requireEmailConfirmationOnRegister = true;
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(mockRepo),
+        ],
+      );
+      addTearDown(() async {
+        await mockRepo.dispose();
+        container.dispose();
+      });
+
+      final ok = await container.read(authProvider.notifier).register(
+            name: 'New Singer',
+            email: 'singer@church.org',
+            password: 'password123',
+          );
+
+      expect(ok, isTrue);
+      expect(container.read(authProvider), isNull);
+      expect(container.read(pendingConfirmationEmailProvider), 'singer@church.org');
+      expect(mockRepo.lastRegisterRedirectTo, contains('/auth/callback'));
+
+      final resendErr = await container
+          .read(authProvider.notifier)
+          .resendSignupConfirmationEmail('singer@church.org');
+      expect(resendErr, isNull);
+      expect(mockRepo.lastResentEmail, 'singer@church.org');
+    });
+
+    testWidgets('AuthCallbackScreen requires 1-tap confirmation for token_hash signup and shows success card', (tester) async {
+      final mockRepo = MockAuthRepository();
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(mockRepo),
+        ],
+      );
+      addTearDown(() async {
+        await mockRepo.dispose();
+        container.dispose();
+      });
+
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: TestAssetBundle(),
+          child: UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: AuthCallbackScreen(
+                uri: Uri.parse(
+                  'https://music-team-management.vercel.app/auth/callback?token_hash=signup_hash_123&type=signup',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scanner-proof: verifyOTP must NOT be called until the human taps the button
+      expect(mockRepo.verifyTokenHashCalls, 0);
+      expect(find.text('Confirm Your Email'), findsOneWidget);
+      expect(find.text('Confirm Email Address'), findsOneWidget);
+
+      await tester.tap(find.text('Confirm Email Address'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      expect(mockRepo.verifyTokenHashCalls, 1);
+      expect(mockRepo.lastVerifiedTokenHash, 'signup_hash_123');
+      expect(mockRepo.lastVerifiedOtpType, 'signup');
+      expect(find.text('Email Confirmed!'), findsOneWidget);
+      expect(find.text('Continue to Bansay'), findsOneWidget);
+    });
+
+    testWidgets('RegisterScreen displays Check Your Email state when confirmation is pending', (tester) async {
+      final mockRepo = MockAuthRepository()..requireEmailConfirmationOnRegister = true;
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(mockRepo),
+        ],
+      );
+      addTearDown(() async {
+        await mockRepo.dispose();
+        container.dispose();
+      });
+
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: TestAssetBundle(),
+          child: UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const RegisterScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      container.read(pendingConfirmationEmailProvider.notifier).state = 'newmember@church.org';
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check Your Email'), findsOneWidget);
+      expect(find.textContaining('newmember@church.org'), findsOneWidget);
+      expect(find.text('Go to Sign In'), findsOneWidget);
+      expect(find.text('Resend Confirmation Email'), findsOneWidget);
     });
   });
 }

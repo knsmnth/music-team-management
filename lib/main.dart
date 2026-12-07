@@ -38,6 +38,7 @@ void main() async {
   final cachedUser = await cachedUserFuture;
 
   final isInitialRecoverySession = initialCallbackInfo.isRecoveryHint &&
+      !initialCallbackInfo.hasTokenHash &&
       Supabase.instance.client.auth.currentUser != null;
 
   // Seed initial dummy data locally in persistent storage if empty (no network calls)

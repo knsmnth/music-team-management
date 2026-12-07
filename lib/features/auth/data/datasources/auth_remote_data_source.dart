@@ -6,6 +6,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../../profile/data/models/user_profile_model.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/entities/auth_callback_info.dart';
+import '../../domain/entities/auth_registration_result.dart';
 import '../../domain/entities/auth_session_event.dart';
 
 abstract class AuthRemoteDataSource {
@@ -16,10 +17,16 @@ abstract class AuthRemoteDataSource {
     required String password,
   });
 
-  Future<UserProfile> register({
+  Future<AuthRegistrationResult> register({
     required String name,
     required String email,
     required String password,
+    String? emailRedirectTo,
+  });
+
+  Future<void> resendSignupConfirmationEmail({
+    required String email,
+    String? emailRedirectTo,
   });
 
   Future<void> sendPasswordResetEmail({
@@ -88,15 +95,17 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<UserProfile> register({
+  Future<AuthRegistrationResult> register({
     required String name,
     required String email,
     required String password,
+    String? emailRedirectTo,
   }) async {
     try {
       final response = await _client.auth.signUp(
         email: email.trim(),
         password: password,
+        emailRedirectTo: emailRedirectTo,
         data: {'name': name.trim()},
       );
 
@@ -112,24 +121,51 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
         roles: const {},
       );
 
-      // Create / upsert profile record in public.profiles table in Supabase
-      try {
-        final model = UserProfileModel.fromEntity(profile);
-        await _client.from('profiles').upsert(
-          model.toSupabaseJson(),
-          onConflict: 'id',
-        );
-      } catch (_) {
-        // Continue even if table upsert fails (e.g. database triggers or custom RLS policies)
+      final requiresEmailConfirmation = response.session == null;
+
+      // Upsert public.profiles when an authenticated session is available
+      if (!requiresEmailConfirmation) {
+        try {
+          final model = UserProfileModel.fromEntity(profile);
+          await _client.from('profiles').upsert(
+            model.toSupabaseJson(),
+            onConflict: 'id',
+          );
+        } catch (_) {
+          // Continue even if table upsert fails (e.g. database triggers or custom RLS policies)
+        }
       }
 
-      return profile;
+      return AuthRegistrationResult(
+        user: profile,
+        requiresEmailConfirmation: requiresEmailConfirmation,
+      );
     } on AuthException catch (e) {
       throw ServerException(message: e.message);
     } on ServerException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Registration error: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> resendSignupConfirmationEmail({
+    required String email,
+    String? emailRedirectTo,
+  }) async {
+    try {
+      await _client.auth.resend(
+        type: OtpType.signup,
+        email: email.trim(),
+        emailRedirectTo: emailRedirectTo,
+      );
+    } on AuthException catch (e) {
+      throw ServerException(message: e.message);
+    } catch (e) {
+      throw ServerException(
+        message: 'Failed to resend confirmation email: ${e.toString()}',
+      );
     }
   }
 
@@ -161,14 +197,22 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
         return UserProfile.fromJson(Map<String, dynamic>.from(profileData));
       }
 
-      // Fallback if profile row is being created asynchronously
+      // Fallback if profile row does not yet exist (e.g., first login after email confirmation)
       final userName = user.userMetadata?['name'] as String? ?? email.split('@').first;
-      return UserProfile(
+      final newProfile = UserProfile(
         id: user.id,
         name: userName,
         email: user.email ?? email,
         roles: const {},
       );
+      try {
+        final model = UserProfileModel.fromEntity(newProfile);
+        await _client.from('profiles').upsert(
+          model.toSupabaseJson(),
+          onConflict: 'id',
+        );
+      } catch (_) {}
+      return newProfile;
     } on AuthException catch (e) {
       throw ServerException(message: e.message);
     } on ServerException {
@@ -335,12 +379,20 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
         return UserProfile.fromJson(Map<String, dynamic>.from(profileData));
       }
 
-      return UserProfile(
+      final fallbackProfile = UserProfile(
         id: user.id,
         name: user.userMetadata?['name'] as String? ?? user.email ?? 'User',
         email: user.email ?? '',
         roles: const {},
       );
+      try {
+        final model = UserProfileModel.fromEntity(fallbackProfile);
+        await _client.from('profiles').upsert(
+          model.toSupabaseJson(),
+          onConflict: 'id',
+        );
+      } catch (_) {}
+      return fallbackProfile;
     } catch (e) {
       return null;
     }

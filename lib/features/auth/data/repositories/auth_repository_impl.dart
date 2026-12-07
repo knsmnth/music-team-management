@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../profile/domain/entities/user_profile.dart';
+import '../../domain/entities/auth_registration_result.dart';
 import '../../domain/entities/auth_session_event.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_data_source.dart';
@@ -25,16 +26,35 @@ class AuthRepositoryImpl implements AuthRepository {
   Stream<AuthSessionEvent> get authEvents => _remoteDataSource.authEvents;
 
   @override
-  Future<UserProfile> register({
+  Future<AuthRegistrationResult> register({
     required String name,
     required String email,
     required String password,
+    String? emailRedirectTo,
   }) async {
     try {
       return await _remoteDataSource.register(
         name: name,
         email: email,
         password: password,
+        emailRedirectTo: emailRedirectTo,
+      );
+    } on ServerException catch (e) {
+      throw ServerFailure(e.message);
+    } catch (e) {
+      throw ServerFailure(e.toString());
+    }
+  }
+
+  @override
+  Future<void> resendSignupConfirmationEmail({
+    required String email,
+    String? emailRedirectTo,
+  }) async {
+    try {
+      await _remoteDataSource.resendSignupConfirmationEmail(
+        email: email,
+        emailRedirectTo: emailRedirectTo,
       );
     } on ServerException catch (e) {
       throw ServerFailure(e.message);

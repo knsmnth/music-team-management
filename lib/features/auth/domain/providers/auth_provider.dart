@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/services/local_user_cache_service.dart';
+import '../../../notifications/domain/services/role_assignment_notification_service.dart';
 import '../../../profile/domain/entities/team_role.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../data/repositories/auth_repository_impl.dart';
@@ -37,6 +38,13 @@ final passwordRecoveryModeProvider = StateProvider<bool>(
 final authCallbackErrorProvider = StateProvider<String?>(
   (ref) => ref.watch(initialAuthCallbackInfoProvider).errorMessage,
 );
+
+/// Holds the email address awaiting signup confirmation (`session == null` after `signUp`).
+final pendingConfirmationEmailProvider = StateProvider<String?>((ref) => null);
+
+/// Tracks a completed email confirmation (`signup`, `invite`, `email_change`)
+/// so `/auth/callback` can display a confirmation success card before entering `/dashboard`.
+final authCallbackSuccessTypeProvider = StateProvider<String?>((ref) => null);
 
 class AuthNotifier extends Notifier<UserProfile?> {
   static const String _localAdminId = '00000000-0000-4000-a000-000000000000';
@@ -106,7 +114,39 @@ class AuthNotifier extends Notifier<UserProfile?> {
       if (user != null) {
         state = user;
         await LocalUserCacheService.cacheUserProfile(user);
+        _notifyMusicDirectorsIfUnassigned(user);
       }
+    } catch (_) {}
+  }
+
+  /// Refreshes the active signed-in user's profile from Supabase so newly
+  /// assigned roles take effect immediately without signing out.
+  Future<UserProfile?> refreshCurrentUser() async {
+    if (_isDisposed) return state;
+    if (state?.id == _localAdminId) return state;
+
+    final expectedEpoch = ++_authEpoch;
+    try {
+      final user = await _repository
+          .getCurrentUser()
+          .timeout(SupabaseConfig.requestTimeout);
+      if (_isDisposed || _authEpoch != expectedEpoch) return state;
+      if (user != null) {
+        if (state != user) {
+          state = user;
+        }
+        await LocalUserCacheService.cacheUserProfile(user);
+        return user;
+      }
+    } catch (_) {}
+    return state;
+  }
+
+  void _notifyMusicDirectorsIfUnassigned(UserProfile user) {
+    if (_isDisposed || user.hasAssignedRole) return;
+    try {
+      final notifierService = ref.read(roleAssignmentNotificationServiceProvider);
+      unawaited(notifierService.notifyMusicDirectorsOfNewMember(user));
     } catch (_) {}
   }
 
@@ -132,6 +172,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
       if (user != null) {
         state = user;
         await LocalUserCacheService.cacheUserProfile(user);
+        _notifyMusicDirectorsIfUnassigned(user);
       }
     } catch (_) {}
   }
@@ -155,6 +196,7 @@ class AuthNotifier extends Notifier<UserProfile?> {
       ref.read(passwordRecoveryModeProvider.notifier).state = false;
       state = user;
       await LocalUserCacheService.cacheUserProfile(user);
+      _notifyMusicDirectorsIfUnassigned(user);
       ref.read(authLoadingProvider.notifier).state = false;
       return true;
     } on Failure catch (e) {
@@ -168,7 +210,9 @@ class AuthNotifier extends Notifier<UserProfile?> {
     }
   }
 
-  /// Register new user profile with Supabase Auth & public.profiles
+  /// Register new user profile with Supabase Auth & public.profiles.
+  /// When email confirmation is required (`session == null`), records
+  /// [pendingConfirmationEmailProvider] and does not log the user in prematurely.
   Future<bool> register({
     required String name,
     required String email,
@@ -178,16 +222,26 @@ class AuthNotifier extends Notifier<UserProfile?> {
     ref.read(authLoadingProvider.notifier).state = true;
     ref.read(authErrorProvider.notifier).state = null;
     ref.read(authCallbackErrorProvider.notifier).state = null;
+    ref.read(pendingConfirmationEmailProvider.notifier).state = null;
 
     try {
-      final user = await _repository.register(
+      final result = await _repository.register(
         name: name,
         email: email,
         password: password,
+        emailRedirectTo: SupabaseConfig.authCallbackRedirectUrl,
       );
       ref.read(passwordRecoveryModeProvider.notifier).state = false;
-      state = user;
-      await LocalUserCacheService.cacheUserProfile(user);
+
+      if (result.requiresEmailConfirmation) {
+        ref.read(pendingConfirmationEmailProvider.notifier).state = email.trim();
+        ref.read(authLoadingProvider.notifier).state = false;
+        return true;
+      }
+
+      state = result.user;
+      await LocalUserCacheService.cacheUserProfile(result.user);
+      _notifyMusicDirectorsIfUnassigned(result.user);
       ref.read(authLoadingProvider.notifier).state = false;
       return true;
     } on Failure catch (e) {
@@ -198,6 +252,22 @@ class AuthNotifier extends Notifier<UserProfile?> {
       ref.read(authErrorProvider.notifier).state = 'Failed to register account: $e';
       ref.read(authLoadingProvider.notifier).state = false;
       return false;
+    }
+  }
+
+  /// Resends the signup confirmation email with the platform redirect URL.
+  /// Returns `null` on success, or an error message string on failure.
+  Future<String?> resendSignupConfirmationEmail(String email) async {
+    try {
+      await _repository.resendSignupConfirmationEmail(
+        email: email.trim(),
+        emailRedirectTo: SupabaseConfig.authCallbackRedirectUrl,
+      );
+      return null;
+    } on Failure catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Unable to resend confirmation email. Please try again.';
     }
   }
 
@@ -272,31 +342,56 @@ class AuthNotifier extends Notifier<UserProfile?> {
     }
   }
 
-  /// Verifies a `token_hash` auth callback link (recovery or magic link).
+  /// Verifies a `token_hash` auth callback link (signup, invite, magic link, email change, or recovery).
   /// Returns `null` on success, or an error message string on failure.
   Future<String?> verifyTokenHash({
     required String tokenHash,
     required String type,
   }) async {
+    final normalizedType = type.toLowerCase();
+    final showsConfirmationCard = normalizedType == 'signup' ||
+        normalizedType == 'invite' ||
+        normalizedType == 'email_change' ||
+        normalizedType == 'email';
+
     try {
       ref.read(authCallbackErrorProvider.notifier).state = null;
+      // Set success hold BEFORE verifyOTP so GoRouter doesn't whisk the user
+      // away to /dashboard the instant `signedIn` fires, allowing the success card to display.
+      if (showsConfirmationCard) {
+        ref.read(authCallbackSuccessTypeProvider.notifier).state = normalizedType;
+      }
+
       await _repository.verifyAuthTokenHash(
         tokenHash: tokenHash,
-        type: type,
+        type: normalizedType,
       );
-      if (type.toLowerCase() == 'recovery') {
+
+      if (normalizedType == 'recovery') {
+        ref.read(authCallbackSuccessTypeProvider.notifier).state = null;
         ref.read(passwordRecoveryModeProvider.notifier).state = true;
+      } else if (normalizedType == 'magiclink') {
+        ref.read(authCallbackSuccessTypeProvider.notifier).state = null;
       }
+
+      ref.read(pendingConfirmationEmailProvider.notifier).state = null;
       await _syncCurrentUserFromRemote();
       return null;
     } on Failure catch (e) {
+      ref.read(authCallbackSuccessTypeProvider.notifier).state = null;
       ref.read(authCallbackErrorProvider.notifier).state = e.message;
       return e.message;
     } catch (e) {
+      ref.read(authCallbackSuccessTypeProvider.notifier).state = null;
       const msg = 'Unable to verify this authentication link. Please request a new one.';
       ref.read(authCallbackErrorProvider.notifier).state = msg;
       return msg;
     }
+  }
+
+  /// Clears the post-confirmation success card hold on `/auth/callback`.
+  void clearAuthCallbackSuccess() {
+    ref.read(authCallbackSuccessTypeProvider.notifier).state = null;
   }
 
   /// Cancels an active password recovery flow and signs out the recovery session.

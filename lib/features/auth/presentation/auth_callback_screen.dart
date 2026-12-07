@@ -14,8 +14,10 @@ import 'widgets/forgot_password_dialog.dart';
 
 /// Landing screen for Supabase authentication callbacks (`/auth/callback`).
 ///
-/// Displays a loading state while PKCE / implicit / `token_hash` verification
-/// finishes, and presents a clean recovery UI if the email link expired or failed.
+/// For `token_hash` links (`signup`, `invite`, `magiclink`, `email_change`,
+/// `recovery`), presents a scanner-proof 1-tap confirmation button before
+/// invoking `verifyOTP()`, then displays a clean confirmation success card
+/// (or navigates directly for magic link / password recovery).
 class AuthCallbackScreen extends ConsumerStatefulWidget {
   final Uri uri;
 
@@ -31,54 +33,75 @@ class AuthCallbackScreen extends ConsumerStatefulWidget {
 class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
   Timer? _timeoutTimer;
   bool _hasTimedOut = false;
-  bool _didProcessTokenHash = false;
+  bool _isVerifyingTokenHash = false;
+  String? _pendingTokenHash;
+  String? _pendingOtpType;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _processCallbackIfNeeded();
-    });
-
-    _timeoutTimer = Timer(const Duration(seconds: 6), () {
-      if (!mounted) return;
-      final user = ref.read(authProvider);
-      final isRecovery = ref.read(passwordRecoveryModeProvider);
-      final existingError = ref.read(authCallbackErrorProvider);
-      if (user == null && !isRecovery && existingError == null) {
-        setState(() {
-          _hasTimedOut = true;
-        });
-      }
-    });
-  }
-
-  Future<void> _processCallbackIfNeeded() async {
-    if (!mounted || _didProcessTokenHash) return;
-
     final routeInfo = AuthCallbackInfo.fromUri(widget.uri);
     final initialInfo = ref.read(initialAuthCallbackInfoProvider);
 
-    final routeError = routeInfo.errorMessage;
-    if (routeError != null && routeError.isNotEmpty) {
-      ref.read(authCallbackErrorProvider.notifier).state = routeError;
-      return;
+    if (routeInfo.hasTokenHash) {
+      _pendingTokenHash = routeInfo.tokenHash;
+      _pendingOtpType = routeInfo.otpType;
+    } else if (initialInfo.hasTokenHash) {
+      _pendingTokenHash = initialInfo.tokenHash;
+      _pendingOtpType = initialInfo.otpType;
     }
 
-    final tokenHash = routeInfo.hasTokenHash
-        ? routeInfo.tokenHash!
-        : (initialInfo.hasTokenHash ? initialInfo.tokenHash! : null);
-    final otpType = routeInfo.hasTokenHash
-        ? routeInfo.otpType!
-        : (initialInfo.hasTokenHash ? initialInfo.otpType! : null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final routeError = routeInfo.errorMessage;
+      if (routeError != null && routeError.isNotEmpty) {
+        ref.read(authCallbackErrorProvider.notifier).state = routeError;
+      }
+    });
 
-    if (tokenHash != null && otpType != null) {
-      _didProcessTokenHash = true;
-      await ref.read(authProvider.notifier).verifyTokenHash(
-            tokenHash: tokenHash,
-            type: otpType,
-          );
+    // Only time out legacy auto-exchanging links (PKCE/implicit without token_hash).
+    // Token-hash links wait indefinitely for the user's explicit 1-tap confirmation.
+    if (_pendingTokenHash == null) {
+      _timeoutTimer = Timer(const Duration(seconds: 6), () {
+        if (!mounted) return;
+        final user = ref.read(authProvider);
+        final isRecovery = ref.read(passwordRecoveryModeProvider);
+        final existingError = ref.read(authCallbackErrorProvider);
+        final successType = ref.read(authCallbackSuccessTypeProvider);
+        if (user == null &&
+            !isRecovery &&
+            existingError == null &&
+            successType == null) {
+          setState(() {
+            _hasTimedOut = true;
+          });
+        }
+      });
     }
+  }
+
+  Future<void> _handleConfirmTokenHash() async {
+    final tokenHash = _pendingTokenHash;
+    final otpType = _pendingOtpType;
+    if (tokenHash == null || otpType == null || _isVerifyingTokenHash) return;
+
+    setState(() {
+      _isVerifyingTokenHash = true;
+    });
+
+    final error = await ref.read(authProvider.notifier).verifyTokenHash(
+          tokenHash: tokenHash,
+          type: otpType,
+        );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isVerifyingTokenHash = false;
+      if (error == null) {
+        _pendingTokenHash = null;
+      }
+    });
   }
 
   @override
@@ -89,17 +112,36 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
 
   void _goToLogin() {
     ref.read(authCallbackErrorProvider.notifier).state = null;
+    ref.read(authCallbackSuccessTypeProvider.notifier).state = null;
     context.go('/login');
+  }
+
+  void _continueAfterSuccess() {
+    ref.read(authProvider.notifier).clearAuthCallbackSuccess();
+    final user = ref.read(authProvider);
+    context.go(user != null ? '/dashboard' : '/login');
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final callbackError = ref.watch(authCallbackErrorProvider);
+    final successType = ref.watch(authCallbackSuccessTypeProvider);
     final effectiveError = callbackError ??
         (_hasTimedOut
             ? 'This link has expired, was already used, or was opened in a different browser. Please request a new email link.'
             : null);
+
+    Widget cardBody;
+    if (effectiveError != null) {
+      cardBody = _buildErrorState(isDark, effectiveError);
+    } else if (successType != null && !_isVerifyingTokenHash) {
+      cardBody = _buildSuccessState(isDark, successType);
+    } else if (_pendingTokenHash != null && _pendingOtpType != null) {
+      cardBody = _buildConfirmActionState(isDark, _pendingOtpType!);
+    } else {
+      cardBody = _buildVerifyingState(isDark);
+    }
 
     final responsive = context.responsive;
     return Scaffold(
@@ -147,9 +189,7 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
                                 : const Color(0xFFE2E8F0),
                           ),
                         ),
-                        child: effectiveError == null
-                            ? _buildVerifyingState(isDark)
-                            : _buildErrorState(isDark, effectiveError),
+                        child: cardBody,
                       ),
                     ),
                   ),
@@ -159,6 +199,175 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildConfirmActionState(bool isDark, String otpType) {
+    final copy = _copyForOtpType(otpType);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryColor.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              copy.icon,
+              color: AppTheme.primaryColor,
+              size: 32,
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          copy.title,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: isDark ? AppTheme.textLight : AppTheme.textDark,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          copy.subtitle,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.textSlate,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton(
+            onPressed: _isVerifyingTokenHash ? null : _handleConfirmTokenHash,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryColor,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: _isVerifyingTokenHash
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    copy.buttonLabel,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextButton(
+          onPressed: _isVerifyingTokenHash ? null : _goToLogin,
+          child: Text(
+            'Back to Sign In',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textSlate,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSuccessState(bool isDark, String successType) {
+    final String title;
+    final String subtitle;
+    switch (successType) {
+      case 'invite':
+        title = 'Invitation Accepted!';
+        subtitle =
+            'Your Bansay account is ready. Continue here or open the Bansay mobile app to sign in.';
+      case 'email_change':
+        title = 'Email Address Updated!';
+        subtitle =
+            'Your new email address has been verified and saved to your Bansay account.';
+      default:
+        title = 'Email Confirmed!';
+        subtitle =
+            'Your Bansay account is now active. You can continue right here or return to the Bansay mobile app to sign in.';
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_circle_outline_rounded,
+              color: Color(0xFF10B981),
+              size: 34,
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: isDark ? AppTheme.textLight : AppTheme.textDark,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.textSlate,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton(
+            onPressed: _continueAfterSuccess,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryColor,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(
+              'Continue to Bansay',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -287,4 +496,64 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
       ],
     );
   }
+
+  _ConfirmCopy _copyForOtpType(String otpType) {
+    switch (otpType.toLowerCase()) {
+      case 'recovery':
+        return const _ConfirmCopy(
+          icon: Icons.lock_reset_rounded,
+          title: 'Reset Your Password',
+          subtitle:
+              'Tap the button below to verify your reset link and choose a new password for your Bansay account.',
+          buttonLabel: 'Continue to Reset Password',
+        );
+      case 'magiclink':
+        return const _ConfirmCopy(
+          icon: Icons.login_rounded,
+          title: 'Sign In to Bansay',
+          subtitle:
+              'Tap the button below to verify your one-time magic link and sign in to your account.',
+          buttonLabel: 'Sign In to Bansay',
+        );
+      case 'invite':
+        return const _ConfirmCopy(
+          icon: Icons.group_add_outlined,
+          title: 'Accept Your Invitation',
+          subtitle:
+              'Tap the button below to accept your worship team invitation and activate your Bansay account.',
+          buttonLabel: 'Accept Invitation',
+        );
+      case 'email_change':
+        return const _ConfirmCopy(
+          icon: Icons.alternate_email_rounded,
+          title: 'Confirm New Email',
+          subtitle:
+              'Tap the button below to confirm and apply your new email address on Bansay.',
+          buttonLabel: 'Confirm New Email',
+        );
+      case 'signup':
+      default:
+        return const _ConfirmCopy(
+          icon: Icons.mark_email_read_outlined,
+          title: 'Confirm Your Email',
+          subtitle:
+              'Tap the button below to verify your email address and activate your Bansay account.',
+          buttonLabel: 'Confirm Email Address',
+        );
+    }
+  }
+}
+
+class _ConfirmCopy {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String buttonLabel;
+
+  const _ConfirmCopy({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.buttonLabel,
+  });
 }

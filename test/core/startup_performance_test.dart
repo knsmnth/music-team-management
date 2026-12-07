@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:worship_management/core/config/supabase_config.dart';
 import 'package:worship_management/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:worship_management/features/auth/domain/entities/auth_registration_result.dart';
 import 'package:worship_management/features/auth/domain/entities/auth_session_event.dart';
 import 'package:worship_management/features/auth/domain/providers/auth_provider.dart';
 import 'package:worship_management/features/auth/domain/repositories/auth_repository.dart';
@@ -128,13 +129,20 @@ class _HangingAuthRepository implements AuthRepository {
   Future<void> logout() async {}
 
   @override
-  Future<UserProfile> register({
+  Future<AuthRegistrationResult> register({
     required String name,
     required String email,
     required String password,
+    String? emailRedirectTo,
   }) async {
     throw UnimplementedError();
   }
+
+  @override
+  Future<void> resendSignupConfirmationEmail({
+    required String email,
+    String? emailRedirectTo,
+  }) async {}
 }
 
 void main() {

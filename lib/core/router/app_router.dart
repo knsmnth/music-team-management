@@ -52,6 +52,10 @@ class RouterNotifier extends ChangeNotifier {
       authCallbackErrorProvider,
       (_, __) => notifyListeners(),
     );
+    _ref.listen(
+      authCallbackSuccessTypeProvider,
+      (_, __) => notifyListeners(),
+    );
   }
 }
 
@@ -74,31 +78,45 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       final user = ref.read(authProvider);
       final isPasswordRecovery = ref.read(passwordRecoveryModeProvider);
       final callbackError = ref.read(authCallbackErrorProvider);
+      final callbackSuccessType = ref.read(authCallbackSuccessTypeProvider);
+      final initialCallbackInfo = ref.read(initialAuthCallbackInfoProvider);
       final location = state.matchedLocation;
       final incomingCallbackInfo = AuthCallbackInfo.fromUri(state.uri);
+      final hasPendingTokenHash =
+          incomingCallbackInfo.hasTokenHash || initialCallbackInfo.hasTokenHash;
 
       // 1. Active password recovery session always routes to /reset-password
       if (isPasswordRecovery) {
         return location == '/reset-password' ? null : '/reset-password';
       }
 
-      // 2. Auth callback route stays active while verifying or displaying errors
+      // 2. Auth callback route stays active while waiting for 1-tap token_hash
+      // confirmation, displaying the post-confirmation success card, or showing errors.
       if (location == '/auth/callback') {
+        if (callbackSuccessType != null) {
+          return null;
+        }
+        if (incomingCallbackInfo.hasTokenHash) {
+          return null;
+        }
         if (user != null) {
           return '/dashboard';
         }
         return null;
       }
 
-      // 3. Incoming auth payload on any other path (e.g. `/` or deep link) -> /auth/callback
-      if (user == null && incomingCallbackInfo.hasAuthPayload) {
+      // 3. Incoming token_hash or auth payload on another path -> /auth/callback
+      if (incomingCallbackInfo.hasTokenHash ||
+          (user == null && incomingCallbackInfo.hasAuthPayload)) {
         return state.uri.hasQuery
             ? '/auth/callback?${state.uri.query}'
             : '/auth/callback';
       }
 
-      // 4. Pre-captured web auth callback error (e.g. expired Dashboard link) -> /auth/callback
-      if (user == null && callbackError != null && location == '/landing') {
+      // 4. Pre-captured web auth callback error or token_hash -> /auth/callback
+      if (location == '/landing' &&
+          ((user == null && callbackError != null) ||
+              (user == null && hasPendingTokenHash))) {
         return '/auth/callback';
       }
 
@@ -156,7 +174,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const SettingsPage(),
+        builder: (context, state) => SettingsPage(
+          initialAssignMemberId: state.uri.queryParameters['assignMemberId'],
+        ),
       ),
 
       // Global Setlist Routes (Fullscreen)

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,9 +25,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _isResending = false;
+  int _resendCooldownSeconds = 0;
+  String? _resendError;
+  Timer? _cooldownTimer;
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _firstNameController.dispose();
     _lastNameController.dispose();
     _emailController.dispose();
@@ -34,19 +41,83 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
+  void _startResendCooldown() {
+    _cooldownTimer?.cancel();
+    setState(() {
+      _resendCooldownSeconds = 60;
+    });
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCooldownSeconds <= 1) {
+        timer.cancel();
+        setState(() {
+          _resendCooldownSeconds = 0;
+        });
+      } else {
+        setState(() {
+          _resendCooldownSeconds--;
+        });
+      }
+    });
+  }
+
+  Future<void> _handleResendConfirmation(String email) async {
+    if (_isResending || _resendCooldownSeconds > 0) return;
+
+    setState(() {
+      _isResending = true;
+      _resendError = null;
+    });
+
+    final error = await ref
+        .read(authProvider.notifier)
+        .resendSignupConfirmationEmail(email);
+
+    if (!mounted) return;
+
+    if (error != null) {
+      setState(() {
+        _isResending = false;
+        _resendError = error;
+      });
+      return;
+    }
+
+    setState(() {
+      _isResending = false;
+    });
+    _startResendCooldown();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Confirmation link resent to $email. Please check your inbox.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
 
     final fullName = '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim();
 
-    await ref.read(authProvider.notifier).register(
+    final ok = await ref.read(authProvider.notifier).register(
           name: fullName,
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
 
-    if (mounted && ref.read(authProvider) != null) {
+    if (!mounted || !ok) return;
+
+    if (ref.read(pendingConfirmationEmailProvider) != null) {
+      _startResendCooldown();
+      return;
+    }
+
+    if (ref.read(authProvider) != null) {
       context.go('/dashboard');
     }
   }
@@ -56,6 +127,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLoading = ref.watch(authLoadingProvider);
     final errorMessage = ref.watch(authErrorProvider);
+    final pendingEmail = ref.watch(pendingConfirmationEmailProvider);
     final responsive = context.responsive;
     final isElevatedCard = responsive.isTabletOrLarger;
     final isCompact = responsive.isCompactPhone;
@@ -280,6 +352,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ],
     );
 
+    final activeContent = pendingEmail != null
+        ? _buildCheckEmailContent(
+            pendingEmail: pendingEmail,
+            isDark: isDark,
+            isShortLandscape: responsive.isShortLandscape,
+          )
+        : formContent;
+
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0B1326) : AppTheme.backgroundColorLight,
       appBar: AppBar(
@@ -287,7 +367,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: isDark ? AppTheme.textLight : AppTheme.textDark),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            ref.read(pendingConfirmationEmailProvider.notifier).state = null;
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/login');
+            }
+          },
         ),
       ),
       body: SafeArea(
@@ -320,13 +407,146 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           ),
                         ],
                       ),
-                      child: formContent,
+                      child: activeContent,
                     )
-                  : formContent,
+                  : activeContent,
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCheckEmailContent({
+    required String pendingEmail,
+    required bool isDark,
+    required bool isShortLandscape,
+  }) {
+    final canResend = !_isResending && _resendCooldownSeconds == 0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Image.asset(
+            AppAssets.logoTextNoBox,
+            height: isShortLandscape ? 56 : 72,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryColor.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.mark_email_unread_outlined,
+              color: AppTheme.primaryColor,
+              size: 36,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Check Your Email',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: isDark ? AppTheme.textLight : AppTheme.textDark,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'We sent a confirmation link to $pendingEmail. Open your inbox (and spam folder) and tap the link to activate your Bansay account.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.textSlate,
+            height: 1.5,
+          ),
+        ),
+        if (_resendError != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.4),
+              ),
+            ),
+            child: Text(
+              _resendError!,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton(
+            onPressed: () {
+              ref.read(pendingConfirmationEmailProvider.notifier).state = null;
+              context.go('/login');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryColor,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(
+              'Go to Sign In',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton(
+            onPressed: canResend ? () => _handleResendConfirmation(pendingEmail) : null,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: isDark ? AppTheme.textLight : AppTheme.textDark,
+              side: BorderSide(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: _isResending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    _resendCooldownSeconds > 0
+                        ? 'Resend Confirmation Email (${_resendCooldownSeconds}s)'
+                        : 'Resend Confirmation Email',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 

@@ -1,4 +1,5 @@
 import '../../../profile/domain/entities/user_profile.dart';
+import '../entities/auth_registration_result.dart';
 import '../entities/auth_session_event.dart';
 
 abstract class AuthRepository {
@@ -11,11 +12,18 @@ abstract class AuthRepository {
     required String password,
   });
 
-  /// Registers a new user with Supabase Auth and creates their profile.
-  Future<UserProfile> register({
+  /// Registers a new user with Supabase Auth and returns whether email confirmation is required.
+  Future<AuthRegistrationResult> register({
     required String name,
     required String email,
     required String password,
+    String? emailRedirectTo,
+  });
+
+  /// Resends the signup email confirmation link to [email].
+  Future<void> resendSignupConfirmationEmail({
+    required String email,
+    String? emailRedirectTo,
   });
 
   /// Sends a password recovery email with an explicit platform redirect URL.

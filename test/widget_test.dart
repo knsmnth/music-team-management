@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:worship_management/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:worship_management/features/auth/domain/entities/auth_registration_result.dart';
 import 'package:worship_management/features/auth/domain/entities/auth_session_event.dart';
 import 'package:worship_management/features/auth/domain/repositories/auth_repository.dart';
 import 'package:worship_management/features/profile/domain/entities/user_profile.dart';
@@ -92,14 +93,27 @@ class MockSmokeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<UserProfile> register({required String name, required String email, required String password}) async {
-    return UserProfile(
-      id: 'test',
-      name: name,
-      email: email,
-      roles: const {},
+  Future<AuthRegistrationResult> register({
+    required String name,
+    required String email,
+    required String password,
+    String? emailRedirectTo,
+  }) async {
+    return AuthRegistrationResult(
+      user: UserProfile(
+        id: 'test',
+        name: name,
+        email: email,
+        roles: const {},
+      ),
     );
   }
+
+  @override
+  Future<void> resendSignupConfirmationEmail({
+    required String email,
+    String? emailRedirectTo,
+  }) async {}
 
   @override
   Future<void> sendPasswordResetEmail({required String email, String? redirectTo}) async {}
