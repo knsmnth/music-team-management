@@ -1,9 +1,9 @@
 {
-  "version": "1.0.3",
-  "buildNumber": 4,
-  "apkFileName": "bansay-v1.0.3+4.apk",
+  "version": "1.0.4",
+  "buildNumber": 5,
+  "apkFileName": "bansay-v1.0.4+5.apk",
   "apkFileId": "",
   "apkDownloadUrl": "",
-  "releaseNotes": "- Added dedicated Settings page with theme, account, and app update controls\n- Responsive adaptive layouts across mobile, tablet, and desktop screens\n- Improved YouTube song/setlist sync, profile photo editor, and password reset flow",
+  "releaseNotes": "- Added realtime Supabase sync across events, setlists, roles, and notifications\n- Added role assignment notifications and pending-role access gating\n- Improvements to Setlist Builder, Calendar, and Dashboard workflows",
   "forceUpdate": false
 }
