@@ -11,6 +11,7 @@ import '../../features/profile/domain/entities/user_profile.dart';
 import '../../features/profile/domain/providers/profile_provider.dart';
 import '../../features/service_calendar/data/repositories/event_repository_impl.dart';
 import '../../features/setlists/data/repositories/setlist_repository_impl.dart';
+import '../../features/song_library/domain/providers/song_library_providers.dart';
 import '../notifications/notification_service.dart';
 
 /// Manages Supabase Realtime subscriptions for the currently signed-in user's
@@ -78,6 +79,16 @@ class RealtimeSyncService {
       ),
       callback: (payload) {
         _handleNotificationInsert(payload);
+      },
+    );
+
+    // 3. Listen for shared Team Library song changes across all team devices
+    channel.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'songs',
+      callback: (_) {
+        _ref.read(libraryRefreshTriggerProvider.notifier).state++;
       },
     );
 
@@ -164,6 +175,7 @@ class RealtimeSyncService {
     _ref.read(profilesRefreshTriggerProvider.notifier).state++;
     _ref.read(eventsRefreshTriggerProvider.notifier).state++;
     _ref.read(setlistsRefreshTriggerProvider.notifier).state++;
+    _ref.read(libraryRefreshTriggerProvider.notifier).state++;
   }
 
   void _teardownChannel() {
