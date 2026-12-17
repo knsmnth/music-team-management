@@ -155,7 +155,7 @@ void main() {
       expect(json['content'], equals('[Eb]How great the chasm'));
       expect(json['transpose_offset'], equals(2));
       expect(json['ccli_number'], equals('7106807'));
-      expect(json['thumbnail_url'], equals('https://example.com/living-hope.jpg'));
+      expect(json.containsKey('thumbnail_url'), isFalse);
     });
 
     test('SongArtworkHelper resolves explicit URLs, YouTube thumbnails, and curated fallbacks', () {

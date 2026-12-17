@@ -59,12 +59,11 @@ class SongModel extends Song {
       'content': content,
       'transpose_offset': transposeOffset,
       'ccli_number': ccliNumber,
-      'thumbnail_url': thumbnailUrl,
       'updated_at': DateTime.now().toIso8601String(),
     };
     if (UuidHelper.isValidUuid(id)) {
       map['id'] = id;
-    } else if (id.startsWith('custom_')) {
+    } else if (id.startsWith('custom_') || id.startsWith('online_curated_')) {
       map['id'] = UuidHelper.deterministicUuid(id);
     }
     return map;

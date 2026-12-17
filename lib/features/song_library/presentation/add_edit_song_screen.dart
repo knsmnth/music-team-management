@@ -236,29 +236,44 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
 
       final songToSave = SongYoutubeHelper.withLinks(baseSong, _youtubeLinks);
 
-      await repo.addSongToLibrary(songToSave);
+      final saveResult = await repo.addSongToLibraryWithStatus(songToSave);
 
       ref.read(libraryRefreshTriggerProvider.notifier).state++;
       ref.invalidate(allSongsProvider);
       ref.invalidate(filteredSongsProvider);
 
       if (mounted) {
+        final isEdit = widget.existingSong != null;
+        final snackMessage = saveResult.syncedToCloud
+            ? (isEdit
+                ? 'Song updated in Team Library!'
+                : 'Custom song added to Team Library!')
+            : 'Saved locally only — could not sync to Team Library.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                Icon(
+                  saveResult.syncedToCloud
+                      ? Icons.check_circle_rounded
+                      : Icons.cloud_off_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
-                Text(
-                  widget.existingSong != null
-                      ? 'Song updated successfully!'
-                      : 'Custom song added to your Library!',
-                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    snackMessage,
+                    style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
-            backgroundColor: const Color(0xFF10B981),
+            backgroundColor: saveResult.syncedToCloud
+                ? const Color(0xFF10B981)
+                : const Color(0xFFD97706),
             behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: saveResult.syncedToCloud ? 3 : 5),
           ),
         );
         context.pop();

@@ -177,7 +177,7 @@ void main() {
       expect(find.text('Key E'), findsOneWidget);
 
       // Verify vertical hierarchy: Mode Switch above Search Bar above Language Toggle
-      final modeY = tester.getCenter(find.text('My Library')).dy;
+      final modeY = tester.getCenter(find.text('Team Library')).dy;
       final searchY = tester.getCenter(find.byType(TextField)).dy;
       final langY = tester.getCenter(find.text('Tagalog').first).dy;
       expect(modeY, lessThan(searchY));
@@ -216,9 +216,9 @@ void main() {
       expect(find.text('Way Maker'), findsOneWidget);
       expect(find.text('Lilim'), findsOneWidget);
 
-      // Switch to Online Search -> smart A-Z rail appears (56+ online songs),
+      // Switch to Online Catalog -> smart A-Z rail appears (56+ online songs),
       // Agnus Dei shows fixed Key A (not Key Worship), and + Save / Saved badges render cleanly
-      await tester.tap(find.text('Online Search'));
+      await tester.tap(find.text('Online Catalog'));
       await tester.pumpAndSettle();
 
       expect(find.byType(AlphabetScrollIndexer), findsOneWidget);
@@ -246,31 +246,31 @@ void main() {
       await tester.pumpWidget(buildSongLibraryApp(themeMode: ThemeMode.light));
       await tester.pumpAndSettle();
 
-      // Active navigation tab ("My Library") uses solid brand blue with white text in Light Mode too
+      // Active navigation tab ("Team Library") uses solid brand blue with white text in Light Mode too
       final myLibraryTab = tester.widget<AnimatedContainer>(
         find
             .ancestor(
-              of: find.text('My Library'),
+              of: find.text('Team Library'),
               matching: find.byType(AnimatedContainer),
             )
             .first,
       );
       expect((myLibraryTab.decoration as BoxDecoration).color, AppTheme.primaryColor);
-      expect(tester.widget<Text>(find.text('My Library')).style?.color, Colors.white);
+      expect(tester.widget<Text>(find.text('Team Library')).style?.color, Colors.white);
 
-      await tester.tap(find.text('Online Search'));
+      await tester.tap(find.text('Online Catalog'));
       await tester.pumpAndSettle();
 
       final onlineTab = tester.widget<AnimatedContainer>(
         find
             .ancestor(
-              of: find.text('Online Search'),
+              of: find.text('Online Catalog'),
               matching: find.byType(AnimatedContainer),
             )
             .first,
       );
       expect((onlineTab.decoration as BoxDecoration).color, AppTheme.primaryColor);
-      expect(tester.widget<Text>(find.text('Online Search')).style?.color, Colors.white);
+      expect(tester.widget<Text>(find.text('Online Catalog')).style?.color, Colors.white);
 
       await tester.tap(find.text('Bisaya').first);
       await tester.pumpAndSettle();

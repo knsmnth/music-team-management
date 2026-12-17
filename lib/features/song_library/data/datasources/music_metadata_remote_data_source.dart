@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../domain/entities/song.dart';
 import '../../domain/services/chord_transposer.dart';
 import '../../domain/services/song_artwork_helper.dart';
 import '../../domain/services/song_language_helper.dart';
@@ -22,6 +23,16 @@ class MusicMetadataRemoteDataSourceImpl implements MusicMetadataRemoteDataSource
   final Dio dio;
 
   MusicMetadataRemoteDataSourceImpl(this.dio);
+
+  static final Set<String> _curatedNormalizedTitles = _curatedWorshipCatalog
+      .map((s) => s.title.trim().toLowerCase())
+      .toSet();
+
+  /// Returns true if [song] originates from the curated Online Catalog.
+  static bool isInCuratedCatalog(Song song) {
+    if (song.id.startsWith('online_curated_')) return true;
+    return _curatedNormalizedTitles.contains(song.title.trim().toLowerCase());
+  }
 
   static const List<SongModel> _curatedWorshipCatalog = [
     // 0 - 9

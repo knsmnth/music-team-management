@@ -59,8 +59,7 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
       return SongModel.fromJson(response as Map<String, dynamic>);
     } catch (e, stack) {
       debugPrint('[SupabaseSongDataSource] Error saving song "${song.title}": $e\n$stack');
-      // Return the song as is if network or permissions fail
-      return song;
+      rethrow;
     }
   }
 

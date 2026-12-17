@@ -11,6 +11,7 @@ import '../data/repositories/song_repository_impl.dart';
 import '../domain/entities/song.dart';
 import '../domain/providers/song_library_providers.dart';
 import '../domain/services/song_language_helper.dart';
+import '../domain/services/song_source_helper.dart';
 import 'widgets/alphabet_scroll_indexer.dart';
 import 'widgets/song_cover_image.dart';
 
@@ -119,15 +120,21 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
 
   Future<void> _handleAddSongToLibrary(BuildContext context, Song song) async {
     final repo = ref.read(songRepositoryProvider);
-    await repo.addSongToLibrary(song);
+    final result = await repo.addSongToLibraryWithStatus(song);
     ref.read(libraryRefreshTriggerProvider.notifier).state++;
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Saved "${song.title}" to your Song Library!'),
-          backgroundColor: const Color(0xFF059669),
+          content: Text(
+            result.syncedToCloud
+                ? 'Saved "${song.title}" to Team Library!'
+                : 'Saved "${song.title}" locally only (cloud sync failed).',
+          ),
+          backgroundColor: result.syncedToCloud
+              ? const Color(0xFF059669)
+              : const Color(0xFFD97706),
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
+          duration: Duration(seconds: result.syncedToCloud ? 2 : 4),
         ),
       );
     }
@@ -354,6 +361,13 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
             selectedLanguage: selectedLanguage,
             onToggle: (lang) => _toggleLanguage(lang, isOnlineSearch),
           ),
+          if (!isOnlineSearch)
+            _SourceFilterBar(
+              selectedSource: ref.watch(selectedSourceFilterProvider),
+              onSelect: (source) {
+                ref.read(selectedSourceFilterProvider.notifier).state = source;
+              },
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
             child: Row(
@@ -643,9 +657,20 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
             physics: const BouncingScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(
-                child: _LanguageToggleBar(
-                  selectedLanguage: selectedLanguage,
-                  onToggle: (lang) => _toggleLanguage(lang, false),
+                child: Column(
+                  children: [
+                    _LanguageToggleBar(
+                      selectedLanguage: selectedLanguage,
+                      onToggle: (lang) => _toggleLanguage(lang, false),
+                    ),
+                    _SourceFilterBar(
+                      selectedSource: ref.watch(selectedSourceFilterProvider),
+                      onSelect: (source) {
+                        ref.read(selectedSourceFilterProvider.notifier).state =
+                            source;
+                      },
+                    ),
+                  ],
                 ),
               ),
               SliverFillRemaining(
@@ -925,8 +950,8 @@ class _LibraryModeSegmentedControl extends StatelessWidget {
           children: [
             Expanded(
               child: _ModeSegmentTab(
-                label: 'My Library',
-                icon: Icons.bookmark_rounded,
+                label: 'Team Library',
+                icon: Icons.groups_rounded,
                 isActive: !isOnline,
                 onTap: () => onModeChanged(false),
               ),
@@ -934,7 +959,7 @@ class _LibraryModeSegmentedControl extends StatelessWidget {
             const SizedBox(width: 4),
             Expanded(
               child: _ModeSegmentTab(
-                label: 'Online Search',
+                label: 'Online Catalog',
                 icon: Icons.travel_explore_rounded,
                 isActive: isOnline,
                 onTap: () => onModeChanged(true),
@@ -1415,6 +1440,40 @@ class _SongListItem extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          if (!isOnlineSearch) ...[
+                            Builder(
+                              builder: (context) {
+                                final isCustom = SongSourceHelper.isCustom(song);
+                                final badgeColor = isCustom
+                                    ? (isDark
+                                        ? const Color(0xFFFBBF24)
+                                        : const Color(0xFFD97706))
+                                    : (isDark
+                                        ? const Color(0xFF38BDF8)
+                                        : const Color(0xFF0284C7));
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: badgeColor.withValues(
+                                      alpha: isDark ? 0.16 : 0.12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    isCustom ? 'Custom' : 'Online',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: badgeColor,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -1555,12 +1614,12 @@ class _EmptySongListState extends StatelessWidget {
             Text(
               !isOnlineSearch
                   ? (query.isNotEmpty
-                      ? 'No saved songs match "$query". Try Online Search or show all languages.'
+                      ? 'No team songs match "$query". Try Online Catalog or show all languages.'
                       : hasLanguageFilter
-                          ? 'No $selectedLanguage songs saved yet. Switch to Online Search to add some!'
-                          : 'Your song library is empty. Switch to Online Search to discover worship songs.')
+                          ? 'No $selectedLanguage songs in Team Library yet. Switch to Online Catalog or tap + to add one!'
+                          : 'Your Team Library is empty. Switch to Online Catalog or tap + to add a custom song.')
                   : (query.isNotEmpty
-                      ? 'No ${hasLanguageFilter ? '$selectedLanguage ' : ''}online songs match "$query".'
+                      ? 'No ${hasLanguageFilter ? '$selectedLanguage ' : ''}online catalog songs match "$query".'
                       : 'Tap the highlighted language again to view all songs.'),
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
@@ -1588,12 +1647,66 @@ class _EmptySongListState extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: onSwitchToOnline,
                     icon: const Icon(Icons.travel_explore_rounded, size: 18),
-                    label: const Text('Search Online'),
+                    label: const Text('Browse Online Catalog'),
                   ),
               ],
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SourceFilterBar extends StatelessWidget {
+  final String selectedSource;
+  final ValueChanged<String> onSelect;
+
+  const _SourceFilterBar({
+    required this.selectedSource,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppTheme.isDarkMode(context);
+    final accent = AppTheme.accentColor(context);
+    const options = [
+      SongSourceHelper.filterAll,
+      SongSourceHelper.filterCustom,
+      SongSourceHelper.filterOnline,
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Row(
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            ChoiceChip(
+              label: Text(options[i]),
+              selected: selectedSource == options[i],
+              onSelected: (_) => onSelect(options[i]),
+              selectedColor: accent.withValues(alpha: isDark ? 0.24 : 0.14),
+              labelStyle: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: selectedSource == options[i]
+                    ? FontWeight.w700
+                    : FontWeight.w600,
+                color: selectedSource == options[i]
+                    ? accent
+                    : AppTheme.secondaryTextColor(context),
+              ),
+              side: BorderSide(
+                color: selectedSource == options[i]
+                    ? accent.withValues(alpha: 0.45)
+                    : AppTheme.borderColor(context),
+              ),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ],
+        ],
       ),
     );
   }

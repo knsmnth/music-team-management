@@ -4,6 +4,7 @@ import '../../data/dummy_song_data.dart';
 import '../../data/repositories/song_repository_impl.dart';
 import '../entities/song.dart';
 import '../services/song_language_helper.dart';
+import '../services/song_source_helper.dart';
 
 /// StateProvider to hold current search query string
 final searchQueryProvider = StateProvider<String>((ref) => '');
@@ -13,6 +14,9 @@ final selectedFilterProvider = StateProvider<String>((ref) => 'All');
 
 /// StateProvider to hold current language filter ('All', 'Tagalog', 'Bisaya', 'English')
 final selectedLanguageProvider = StateProvider<String>((ref) => 'All');
+
+/// StateProvider to hold current source filter in Team Library ('All', 'Custom', 'Online')
+final selectedSourceFilterProvider = StateProvider<String>((ref) => SongSourceHelper.filterAll);
 
 /// StateProvider to toggle online API search mode
 final isOnlineSearchProvider = StateProvider<bool>((ref) => false);
@@ -35,6 +39,7 @@ final filteredSongsProvider = FutureProvider<List<Song>>((ref) async {
   final query = ref.watch(searchQueryProvider);
   final category = ref.watch(selectedFilterProvider);
   final language = ref.watch(selectedLanguageProvider);
+  final sourceFilter = ref.watch(selectedSourceFilterProvider);
   final isOnline = ref.watch(isOnlineSearchProvider);
 
   if (isOnline) {
@@ -58,7 +63,10 @@ final filteredSongsProvider = FutureProvider<List<Song>>((ref) async {
     final matchesLanguage = language == 'All' ||
         resolvedLang.toLowerCase() == language.toLowerCase();
 
-    return matchesQuery && matchesCategory && matchesLanguage;
+    final matchesSource = sourceFilter == SongSourceHelper.filterAll ||
+        SongSourceHelper.label(song).toLowerCase() == sourceFilter.toLowerCase();
+
+    return matchesQuery && matchesCategory && matchesLanguage && matchesSource;
   }).toList();
 
   results.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));

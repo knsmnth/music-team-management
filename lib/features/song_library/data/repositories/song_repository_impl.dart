@@ -10,6 +10,18 @@ import '../datasources/music_metadata_remote_data_source.dart';
 import '../datasources/supabase_song_data_source.dart';
 import '../models/song_model.dart';
 
+class SongSaveResult {
+  final Song song;
+  final bool syncedToCloud;
+  final String? syncError;
+
+  const SongSaveResult({
+    required this.song,
+    required this.syncedToCloud,
+    this.syncError,
+  });
+}
+
 abstract class SongRepository {
   Future<List<Song>> getAllSongs();
   Future<List<Song>> searchSongs(String query, String category, {bool includeOnline = false});
@@ -22,6 +34,7 @@ abstract class SongRepository {
   });
   Map<String, int> getOnlineCatalogLanguageCounts({String query = ''});
   Future<Song> addSongToLibrary(Song song);
+  Future<SongSaveResult> addSongToLibraryWithStatus(Song song);
   Future<void> removeSongFromLibrary(String songId);
   Future<void> removeSongFromLibraryBySong(Song song);
   Future<void> seedDummyData();
@@ -151,12 +164,18 @@ class SongRepositoryImpl implements SongRepository {
 
         if (isCustomUnsynced) {
           final domain = s.copyWith(isLocal: true);
-          final savedRemote =
-              await supabaseDataSource.saveSong(SongModel.fromEntity(domain));
-          if (UuidHelper.isValidUuid(savedRemote.id)) {
-            final updated = domain.copyWith(id: savedRemote.id, isLocal: true);
-            await localDataSource.addSong(updated);
-            localSongs[i] = updated;
+          try {
+            final savedRemote =
+                await supabaseDataSource.saveSong(SongModel.fromEntity(domain));
+            if (UuidHelper.isValidUuid(savedRemote.id)) {
+              final updated = domain.copyWith(id: savedRemote.id, isLocal: true);
+              await localDataSource.addSong(updated);
+              localSongs[i] = updated;
+            }
+          } catch (e) {
+            debugPrint(
+              '[SongRepository] Failed to retry upload for "${domain.title}": $e',
+            );
           }
         }
       }
@@ -234,6 +253,12 @@ class SongRepositoryImpl implements SongRepository {
 
   @override
   Future<Song> addSongToLibrary(Song song) async {
+    final result = await addSongToLibraryWithStatus(song);
+    return result.song;
+  }
+
+  @override
+  Future<SongSaveResult> addSongToLibraryWithStatus(Song song) async {
     final localSong = song.copyWith(
       isLocal: true,
       thumbnailUrl: SongArtworkHelper.resolveCoverUrl(song),
@@ -241,6 +266,8 @@ class SongRepositoryImpl implements SongRepository {
 
     // 1. Persist to Supabase if connected
     Song persistedSong = localSong;
+    bool syncedToCloud = false;
+    String? syncError;
     try {
       final savedRemote = await supabaseDataSource
           .saveSong(SongModel.fromEntity(localSong))
@@ -249,13 +276,19 @@ class SongRepositoryImpl implements SongRepository {
         isLocal: true,
         thumbnailUrl: SongArtworkHelper.resolveCoverUrl(savedRemote),
       );
+      syncedToCloud = true;
     } catch (e) {
       debugPrint('[SongRepository] Remote saveSong error: $e');
+      syncError = e.toString();
     }
 
     // 2. Persist in-place to local cache
     await localDataSource.addSong(persistedSong);
-    return persistedSong;
+    return SongSaveResult(
+      song: persistedSong,
+      syncedToCloud: syncedToCloud,
+      syncError: syncError,
+    );
   }
 
   @override
