@@ -85,7 +85,9 @@ class UserProfile {
   /// Convenience getters
   bool get canCreateEvents => isAdmin || isMusicDirector;
   bool get canAssignRoles => isAdmin || isMusicDirector;
-  bool get canAddSongs => isAdmin || isMusicDirector || isWorshipLeader;
+  bool get canAddSongs => isAdmin || isMusicDirector;
+  bool get canEditSongs => isAdmin || isMusicDirector;
+  bool get canDeleteSongs => isAdmin || isMusicDirector;
   bool get canCreateSetlist => isAdmin || isMusicDirector || isWorshipLeader || isSinger || isEmcee;
 
   UserProfile copyWith({
