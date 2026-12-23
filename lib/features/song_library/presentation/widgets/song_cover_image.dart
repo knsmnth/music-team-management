@@ -25,11 +25,16 @@ class SongCoverImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ytThumb = SongArtworkHelper.extractYouTubeThumbnail(youtubeUrl);
     final cleanExplicit = thumbnailUrl?.trim();
-    final effectiveUrl = (cleanExplicit != null && cleanExplicit.isNotEmpty)
-        ? cleanExplicit
-        : (SongArtworkHelper.extractYouTubeThumbnail(youtubeUrl) ??
-            SongArtworkHelper.pickCuratedUrl(title: title, genre: genre));
+    final hasNonYoutubeExplicit = cleanExplicit != null &&
+        cleanExplicit.isNotEmpty &&
+        !cleanExplicit.contains('img.youtube.com/');
+    final effectiveUrl = (ytThumb != null && ytThumb.isNotEmpty)
+        ? ytThumb
+        : (hasNonYoutubeExplicit
+            ? cleanExplicit
+            : SongArtworkHelper.pickCuratedUrl(title: title, genre: genre));
 
     final provider = getAvatarImageProvider(effectiveUrl);
 

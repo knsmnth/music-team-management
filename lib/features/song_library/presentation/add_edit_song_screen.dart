@@ -80,12 +80,15 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     _artistController = TextEditingController(text: s?.artist ?? '');
     _bpmController = TextEditingController(text: s?.bpm != null ? '${s!.bpm}' : '');
     _ccliController = TextEditingController(text: s?.ccliNumber ?? '');
+    final initialRaw = s != null
+        ? SongLanguageHelper.stripLanguageDirective(s.content)
+        : '';
+    final strippedInitial = SongYoutubeHelper.extractAndStripRawYoutubeUrls(
+      initialRaw,
+      fallbackTitle: (s?.title.isNotEmpty ?? false) ? s!.title : 'YouTube Reference',
+    );
     _contentController = TextEditingController(
-      text: s != null
-          ? SongYoutubeHelper.stripYoutubeDirectives(
-              SongLanguageHelper.stripLanguageDirective(s.content),
-            )
-          : '',
+      text: strippedInitial.cleanedContent,
     );
 
     if (s != null) {
@@ -94,7 +97,12 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
       _selectedLanguage = SongLanguageHelper.resolveLanguage(s);
       _selectedTimeSignature = s.timeSignature.isNotEmpty ? s.timeSignature : '4/4';
       _selectedThumbnailUrl = s.thumbnailUrl;
-      _youtubeLinks = SongYoutubeHelper.extractLinks(s);
+      final mergedLinks = <SongYoutubeLink>[
+        ...SongYoutubeHelper.extractLinks(s),
+        ...strippedInitial.extractedLinks,
+      ];
+      final seenKeys = <String>{};
+      _youtubeLinks = mergedLinks.where((l) => seenKeys.add(l.dedupeKey)).toList();
     }
 
     _tabController = TabController(length: 2, vsync: this);
@@ -170,11 +178,34 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     }
 
     final converted = ChordTransposer.convertPastedToChordPro(raw);
-    _insertTokenAtCursor(converted);
+    final stripped = _extractAndMergeYoutubeFromText(converted);
+    _insertTokenAtCursor(stripped);
 
-    if (converted != raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n')) {
+    if (stripped != raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n')) {
       _showChordsDetectedSnackBar();
     }
+  }
+
+  String _extractAndMergeYoutubeFromText(String rawText) {
+    final fallbackTitle = _titleController.text.trim().isNotEmpty
+        ? _titleController.text.trim()
+        : 'YouTube Reference';
+    final result = SongYoutubeHelper.extractAndStripRawYoutubeUrls(
+      rawText,
+      fallbackTitle: fallbackTitle,
+    );
+    if (result.extractedLinks.isNotEmpty) {
+      final seen = _youtubeLinks.map((l) => l.dedupeKey).toSet();
+      final newLinks = result.extractedLinks
+          .where((l) => seen.add(l.dedupeKey))
+          .toList();
+      if (newLinks.isNotEmpty) {
+        setState(() {
+          _youtubeLinks = [..._youtubeLinks, ...newLinks];
+        });
+      }
+    }
+    return result.cleanedContent;
   }
 
   Future<void> _saveSong() async {
@@ -188,8 +219,14 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
     final artist = _artistController.text.trim();
     final bpm = int.tryParse(_bpmController.text.trim());
     final ccli = _ccliController.text.trim();
-    final content = SongLanguageHelper.applyLanguageDirective(
+    final cleanedEditorText = _extractAndMergeYoutubeFromText(
       _contentController.text.trim(),
+    );
+    if (cleanedEditorText != _contentController.text.trim()) {
+      _contentController.text = cleanedEditorText;
+    }
+    final content = SongLanguageHelper.applyLanguageDirective(
+      cleanedEditorText,
       _selectedLanguage,
     );
 
@@ -248,7 +285,7 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
             ? (isEdit
                 ? 'Song updated in Team Library!'
                 : 'Custom song added to Team Library!')
-            : 'Saved locally only — could not sync to Team Library.';
+            : 'Saved locally only — ${saveResult.syncError ?? 'could not sync to Team Library.'}';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -847,6 +884,17 @@ class _AddEditSongScreenState extends ConsumerState<AddEditSongScreen> with Sing
                           onAutoConverted: _showChordsDetectedSnackBar,
                         ),
                       ],
+                      onChanged: (value) {
+                        final stripped = _extractAndMergeYoutubeFromText(value);
+                        if (stripped != value) {
+                          _contentController.value = TextEditingValue(
+                            text: stripped,
+                            selection: TextSelection.collapsed(
+                              offset: stripped.length,
+                            ),
+                          );
+                        }
+                      },
                       style: TextStyle(
                         fontFamily: 'RobotoMono',
                         fontSize: _editorFontSize,

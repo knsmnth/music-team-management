@@ -80,7 +80,8 @@ class ChordProView extends StatelessWidget {
         (line.directiveName == 'title' ||
             line.directiveName == 'artist' ||
             line.directiveName == 'key' ||
-            line.directiveName == 'language')) {
+            line.directiveName == 'language' ||
+            line.directiveName == 'youtube')) {
       return const SizedBox.shrink();
     }
 

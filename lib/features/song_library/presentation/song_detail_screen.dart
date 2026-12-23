@@ -7,6 +7,7 @@ import '../../../core/responsive/adaptive_modal.dart';
 import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../auth/domain/providers/auth_provider.dart';
 import '../../setlists/domain/entities/setlist.dart';
 import '../../setlists/domain/services/youtube_metadata_service.dart';
 import '../data/repositories/song_repository_impl.dart';
@@ -295,9 +296,12 @@ class _SongDetailScreenState extends ConsumerState<SongDetailScreen> {
     final transposeOffset = _isSetlistScoped
         ? _activeSetlistOffset
         : ref.watch(songTransposeOffsetProvider(song.id));
+    final currentUser = ref.watch(authProvider);
+    final canManageSongs = currentUser?.canAddSongs ?? false;
     final isSavedAsync = ref.watch(isSongSavedProvider(song));
     final isSavedInLibrary = song.isLocal || (isSavedAsync.value ?? false);
-    final canManageYoutubeLinks = !_isSetlistScoped && isSavedInLibrary;
+    final canManageYoutubeLinks =
+        canManageSongs && !_isSetlistScoped && isSavedInLibrary;
     final youtubeLinks = _resolveDisplayYoutubeLinks(song, librarySong);
 
     final currentKey = ChordTransposer.transposeKey(song.originalKey, transposeOffset);
@@ -537,10 +541,11 @@ class _SongDetailScreenState extends ConsumerState<SongDetailScreen> {
                             ? () => _stepQueue(1)
                             : null,
                         onDone: () => _popScreen(context),
-                        onSaveToLibrary: handleSaveToLibrary,
+                        onSaveToLibrary: canManageSongs ? handleSaveToLibrary : null,
                       )
                     : _BottomActionBar(
                         isSaved: isSavedInLibrary,
+                        canManageSongs: canManageSongs,
                         onAddToLibrary: handleSaveToLibrary,
                         onDeleteFromLibrary: () =>
                             _confirmDeleteSong(context, ref, song),
@@ -653,7 +658,9 @@ class _SongDetailScreenState extends ConsumerState<SongDetailScreen> {
                     title: song.title,
                     subtitle: _activeQueueEntry?.categoryName,
                     onBack: () => _popScreen(context),
-                    onEdit: isSavedInLibrary ? handleEditSong : null,
+                    onEdit: (canManageSongs && isSavedInLibrary)
+                        ? handleEditSong
+                        : null,
                   ),
                 ),
 
@@ -1756,11 +1763,13 @@ class _TransposerSquareButton extends StatelessWidget {
 /// 4. Sticky Bottom Action Bar with "Add to Song Library" & "Remove from Library"
 class _BottomActionBar extends StatelessWidget {
   final bool isSaved;
+  final bool canManageSongs;
   final VoidCallback onAddToLibrary;
   final VoidCallback onDeleteFromLibrary;
 
   const _BottomActionBar({
     required this.isSaved,
+    required this.canManageSongs,
     required this.onAddToLibrary,
     required this.onDeleteFromLibrary,
   });
@@ -1830,48 +1839,52 @@ class _BottomActionBar extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          IconButton(
-                            onPressed: onDeleteFromLibrary,
-                            tooltip: 'Remove from Library',
-                            style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                side: BorderSide(
-                                  color: const Color(0xFFEF4444).withValues(alpha: 0.3),
+                          if (canManageSongs) ...[
+                            const SizedBox(width: 10),
+                            IconButton(
+                              onPressed: onDeleteFromLibrary,
+                              tooltip: 'Remove from Library',
+                              style: IconButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(
+                                    color: const Color(0xFFEF4444).withValues(alpha: 0.3),
+                                  ),
                                 ),
+                                minimumSize: const Size(48, 48),
                               ),
-                              minimumSize: const Size(48, 48),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: Color(0xFFEF4444),
+                                size: 22,
+                              ),
                             ),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Color(0xFFEF4444),
-                              size: 22,
-                            ),
-                          ),
+                          ],
                         ],
                       )
-                    : ElevatedButton.icon(
-                        onPressed: onAddToLibrary,
-                        icon: const Icon(Icons.bookmark_add_rounded, size: 20),
-                        label: Text(
-                          'Add to Song Library',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(double.infinity, 48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 2,
-                        ),
-                      ),
+                    : (canManageSongs
+                        ? ElevatedButton.icon(
+                            onPressed: onAddToLibrary,
+                            icon: const Icon(Icons.bookmark_add_rounded, size: 20),
+                            label: Text(
+                              'Add to Song Library',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primaryColor,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(double.infinity, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 2,
+                            ),
+                          )
+                        : const SizedBox.shrink()),
               ),
             ],
           ),
@@ -1890,7 +1903,7 @@ class _SetlistStageBottomBar extends StatelessWidget {
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final VoidCallback onDone;
-  final VoidCallback onSaveToLibrary;
+  final VoidCallback? onSaveToLibrary;
 
   const _SetlistStageBottomBar({
     required this.hasQueue,
@@ -1923,7 +1936,7 @@ class _SetlistStageBottomBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!isSavedInLibrary) ...[
+              if (!isSavedInLibrary && onSaveToLibrary != null) ...[
                 SizedBox(
                   width: double.infinity,
                   height: 36,

@@ -1,5 +1,6 @@
 import '../../data/dummy_song_data.dart';
 import '../entities/song.dart';
+import 'song_youtube_helper.dart';
 
 class PresetSongCover {
   final String label;
@@ -87,16 +88,25 @@ class SongArtworkHelper {
     return presetCovers[hash % presetCovers.length].url;
   }
 
-  /// Resolves the best cover image URL for [song], preserving custom photos and
-  /// falling back to YouTube thumbnails, known dummy songs, or curated artwork.
+  /// Resolves the best cover image URL for [song], prioritizing any attached
+  /// YouTube thumbnail first, then custom/preset photos, known dummy songs,
+  /// or curated artwork.
   static String resolveCoverUrl(Song song) {
-    final existing = song.thumbnailUrl?.trim();
-    if (existing != null && existing.isNotEmpty) {
-      return existing;
+    final ytThumb = extractYouTubeThumbnail(song.youtubeUrl) ??
+        SongYoutubeHelper.extractLinks(song)
+            .map((l) => l.thumbnailUrl)
+            .whereType<String>()
+            .firstOrNull;
+    if (ytThumb != null && ytThumb.isNotEmpty) {
+      return ytThumb;
     }
 
-    final ytThumb = extractYouTubeThumbnail(song.youtubeUrl);
-    if (ytThumb != null) return ytThumb;
+    final existing = song.thumbnailUrl?.trim();
+    if (existing != null &&
+        existing.isNotEmpty &&
+        !existing.contains('img.youtube.com/')) {
+      return existing;
+    }
 
     final normalizedTitle = song.title.trim().toLowerCase();
     for (final dummy in DummySongData.songList) {

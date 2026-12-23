@@ -29,7 +29,7 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
       return list.map((json) => SongModel.fromJson(json as Map<String, dynamic>)).toList();
     } catch (e, stack) {
       debugPrint('[SupabaseSongDataSource] Error fetching songs: $e\n$stack');
-      return [];
+      rethrow;
     }
   }
 
@@ -37,6 +37,11 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
   Future<SongModel> saveSong(SongModel song) async {
     try {
       final supabase = client ?? Supabase.instance.client;
+      if (supabase.auth.currentSession == null) {
+        throw StateError(
+          'AUTH_SESSION_MISSING: No active Supabase session.',
+        );
+      }
       final data = song.toSupabaseJson();
 
       final dynamic response;
@@ -46,14 +51,14 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
             .upsert(data)
             .select()
             .single()
-            .timeout(SupabaseConfig.requestTimeout);
+            .timeout(SupabaseConfig.writeTimeout);
       } else {
         response = await supabase
             .from('songs')
             .insert(data)
             .select()
             .single()
-            .timeout(SupabaseConfig.requestTimeout);
+            .timeout(SupabaseConfig.writeTimeout);
       }
 
       return SongModel.fromJson(response as Map<String, dynamic>);
@@ -79,6 +84,7 @@ class SupabaseSongDataSourceImpl implements SupabaseSongDataSource {
       await supabase.from('songs').delete().eq('id', id);
     } catch (e, stack) {
       debugPrint('[SupabaseSongDataSource] Error deleting song $id: $e\n$stack');
+      rethrow;
     }
   }
 }

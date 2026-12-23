@@ -7,11 +7,13 @@ import '../../../core/responsive/responsive_breakpoints.dart';
 import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shimmer_loading.dart';
+import '../../auth/domain/providers/auth_provider.dart';
 import '../data/repositories/song_repository_impl.dart';
 import '../domain/entities/song.dart';
 import '../domain/providers/song_library_providers.dart';
 import '../domain/services/song_language_helper.dart';
 import '../domain/services/song_source_helper.dart';
+import '../domain/services/song_youtube_helper.dart';
 import 'widgets/alphabet_scroll_indexer.dart';
 import 'widgets/song_cover_image.dart';
 
@@ -30,6 +32,8 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
   late final ScrollController _onlineScrollController;
   late final ScrollController _localScrollController;
   String? _selectedLocalLetter;
+  bool _isDeleteMode = false;
+  final Set<String> _selectedDeleteIds = {};
 
   @override
   void initState() {
@@ -128,7 +132,7 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
           content: Text(
             result.syncedToCloud
                 ? 'Saved "${song.title}" to Team Library!'
-                : 'Saved "${song.title}" locally only (cloud sync failed).',
+                : 'Saved "${song.title}" locally only — ${result.syncError ?? 'cloud sync failed.'}',
           ),
           backgroundColor: result.syncedToCloud
               ? const Color(0xFF059669)
@@ -140,7 +144,16 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
     }
   }
 
-  Future<void> _confirmDeleteSong(BuildContext context, Song song) async {
+  Future<void> _confirmDeleteSelected(
+    BuildContext context,
+    List<Song> visibleSongs,
+  ) async {
+    final selectedSongs = visibleSongs
+        .where((s) => _selectedDeleteIds.contains(s.id))
+        .toList();
+    if (selectedSongs.isEmpty) return;
+
+    final count = selectedSongs.length;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -154,7 +167,7 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Remove from Library',
+                'Delete $count ${count == 1 ? 'Song' : 'Songs'}',
                 style: GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.bold,
                   fontSize: 17,
@@ -165,7 +178,9 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
           ],
         ),
         content: Text(
-          'Are you sure you want to remove "${song.title}" from your saved song library?',
+          count == 1
+              ? 'Are you sure you want to remove "${selectedSongs.first.title}" from your saved song library?'
+              : 'Are you sure you want to remove $count selected songs from your saved song library?',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
             color: AppTheme.secondaryTextColor(dialogContext),
@@ -185,7 +200,7 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            child: const Text('Remove'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -193,7 +208,15 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
 
     if (confirmed == true) {
       final repo = ref.read(songRepositoryProvider);
-      await repo.removeSongFromLibraryBySong(song);
+      for (final song in selectedSongs) {
+        await repo.removeSongFromLibraryBySong(song);
+      }
+      if (mounted) {
+        setState(() {
+          _isDeleteMode = false;
+          _selectedDeleteIds.clear();
+        });
+      }
       ref.read(libraryRefreshTriggerProvider.notifier).state++;
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -208,7 +231,9 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Removed "${song.title}" from Song Library.',
+                    count == 1
+                        ? 'Removed "${selectedSongs.first.title}" from Song Library.'
+                        : 'Removed $count songs from Song Library.',
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w500,
                     ),
@@ -224,11 +249,23 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
     }
   }
 
+  void _toggleSongSelection(Song song) {
+    setState(() {
+      if (_selectedDeleteIds.contains(song.id)) {
+        _selectedDeleteIds.remove(song.id);
+      } else {
+        _selectedDeleteIds.add(song.id);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final searchQuery = ref.watch(searchQueryProvider);
     final selectedLanguage = ref.watch(selectedLanguageProvider);
     final isOnlineSearch = ref.watch(isOnlineSearchProvider);
+    final currentUser = ref.watch(authProvider);
+    final canManageSongs = currentUser?.canAddSongs ?? false;
 
     return Scaffold(
       body: SafeArea(
@@ -244,6 +281,12 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
             );
 
             void handleModeChanged(bool isOnline) {
+              if (isOnline && _isDeleteMode) {
+                setState(() {
+                  _isDeleteMode = false;
+                  _selectedDeleteIds.clear();
+                });
+              }
               ref.read(isOnlineSearchProvider.notifier).state = isOnline;
               if (isOnline) {
                 ref
@@ -263,8 +306,19 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
 
             return Column(
               children: [
-                // 1. Pinned Header with single labeled "+ New Song" CTA
+                // 1. Pinned Header with MD/Admin-gated "+ New Song" and Checklist "Delete" CTA
                 _LibraryHeader(
+                  canManageSongs: canManageSongs,
+                  showDeleteButton: canManageSongs && !isOnlineSearch,
+                  isDeleteMode: _isDeleteMode,
+                  onToggleDeleteMode: () {
+                    setState(() {
+                      _isDeleteMode = !_isDeleteMode;
+                      if (!_isDeleteMode) {
+                        _selectedDeleteIds.clear();
+                      }
+                    });
+                  },
                   onCreateSong: () => context.push('/songs/new'),
                 ),
 
@@ -408,6 +462,7 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
     int columns = 1,
   }) {
     final paginationState = ref.watch(onlineSongsPaginationProvider);
+    final canManageSongs = ref.watch(authProvider)?.canAddSongs ?? false;
     final songs = paginationState.songs;
     final showAlphabetRail = songs.length >= _alphabetRailMinSongs;
     final horizontalInset = columns > 1 ? 24.0 : 16.0;
@@ -567,12 +622,11 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                           return _SongListItem(
                             song: song,
                             isOnlineSearch: true,
+                            canManageSongs: canManageSongs,
                             onTap: () =>
                                 context.push('/songs/${song.id}', extra: song),
                             onAddToLibrary: () =>
                                 _handleAddSongToLibrary(context, song),
-                            onDeleteFromLibrary: () =>
-                                _confirmDeleteSong(context, song),
                           );
                         },
                       )
@@ -602,12 +656,11 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                             child: _SongListItem(
                               song: song,
                               isOnlineSearch: true,
+                              canManageSongs: canManageSongs,
                               onTap: () =>
                                   context.push('/songs/${song.id}', extra: song),
                               onAddToLibrary: () =>
                                   _handleAddSongToLibrary(context, song),
-                              onDeleteFromLibrary: () =>
-                                  _confirmDeleteSong(context, song),
                             ),
                           );
                         },
@@ -648,6 +701,7 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
     int columns = 1,
   }) {
     final filteredSongsAsync = ref.watch(filteredSongsProvider);
+    final canManageSongs = ref.watch(authProvider)?.canAddSongs ?? false;
     final horizontalInset = columns > 1 ? 24.0 : 16.0;
 
     return filteredSongsAsync.when(
@@ -715,6 +769,45 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                     isOnlineSearch: false,
                     visibleCount: filteredSongs.length,
                   ),
+                  if (_isDeleteMode && canManageSongs)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalInset,
+                          0,
+                          horizontalInset,
+                          10,
+                        ),
+                        child: _DeleteChecklistBar(
+                          selectedCount: filteredSongs
+                              .where((s) => _selectedDeleteIds.contains(s.id))
+                              .length,
+                          totalCount: filteredSongs.length,
+                          onSelectAll: () {
+                            setState(() {
+                              final allSelected = filteredSongs.every(
+                                (s) => _selectedDeleteIds.contains(s.id),
+                              );
+                              if (allSelected) {
+                                _selectedDeleteIds.clear();
+                              } else {
+                                _selectedDeleteIds.addAll(
+                                  filteredSongs.map((s) => s.id),
+                                );
+                              }
+                            });
+                          },
+                          onCancel: () {
+                            setState(() {
+                              _isDeleteMode = false;
+                              _selectedDeleteIds.clear();
+                            });
+                          },
+                          onDeleteSelected: () =>
+                              _confirmDeleteSelected(context, filteredSongs),
+                        ),
+                      ),
+                    ),
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
                       horizontalInset,
@@ -734,17 +827,26 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                             itemCount: filteredSongs.length,
                             itemBuilder: (context, index) {
                               final song = filteredSongs[index];
+                              final isSelected =
+                                  _selectedDeleteIds.contains(song.id);
                               return _SongListItem(
                                 song: song,
                                 isOnlineSearch: false,
-                                onTap: () => context.push(
-                                  '/songs/${song.id}',
-                                  extra: song,
-                                ),
+                                canManageSongs: canManageSongs,
+                                isDeleteMode: _isDeleteMode && canManageSongs,
+                                isSelectedForDelete: isSelected,
+                                onTap: () {
+                                  if (_isDeleteMode && canManageSongs) {
+                                    _toggleSongSelection(song);
+                                  } else {
+                                    context.push(
+                                      '/songs/${song.id}',
+                                      extra: song,
+                                    );
+                                  }
+                                },
                                 onAddToLibrary: () =>
                                     _handleAddSongToLibrary(context, song),
-                                onDeleteFromLibrary: () =>
-                                    _confirmDeleteSong(context, song),
                               );
                             },
                           )
@@ -752,19 +854,28 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
                             itemCount: filteredSongs.length,
                             itemBuilder: (context, index) {
                               final song = filteredSongs[index];
+                              final isSelected =
+                                  _selectedDeleteIds.contains(song.id);
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 10),
                                 child: _SongListItem(
                                   song: song,
                                   isOnlineSearch: false,
-                                  onTap: () => context.push(
-                                    '/songs/${song.id}',
-                                    extra: song,
-                                  ),
+                                  canManageSongs: canManageSongs,
+                                  isDeleteMode: _isDeleteMode && canManageSongs,
+                                  isSelectedForDelete: isSelected,
+                                  onTap: () {
+                                    if (_isDeleteMode && canManageSongs) {
+                                      _toggleSongSelection(song);
+                                    } else {
+                                      context.push(
+                                        '/songs/${song.id}',
+                                        extra: song,
+                                      );
+                                    }
+                                  },
                                   onAddToLibrary: () =>
                                       _handleAddSongToLibrary(context, song),
-                                  onDeleteFromLibrary: () =>
-                                      _confirmDeleteSong(context, song),
                                 ),
                               );
                             },
@@ -823,11 +934,21 @@ class _SongLibraryScreenState extends ConsumerState<SongLibraryScreen> {
   }
 }
 
-/// 1. Clean Header with Single Labeled "+ New Song" Primary Action
+/// 1. Clean Header with MD/Admin-gated "+ New Song" and Checklist "Delete" Action
 class _LibraryHeader extends StatelessWidget {
+  final bool canManageSongs;
+  final bool showDeleteButton;
+  final bool isDeleteMode;
+  final VoidCallback onToggleDeleteMode;
   final VoidCallback onCreateSong;
 
-  const _LibraryHeader({required this.onCreateSong});
+  const _LibraryHeader({
+    required this.canManageSongs,
+    required this.showDeleteButton,
+    required this.isDeleteMode,
+    required this.onToggleDeleteMode,
+    required this.onCreateSong,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -875,30 +996,68 @@ class _LibraryHeader extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: onCreateSong,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(
-                    'New Song',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                if (showDeleteButton) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: onToggleDeleteMode,
+                    icon: Icon(
+                      isDeleteMode
+                          ? Icons.close_rounded
+                          : Icons.delete_outline_rounded,
+                      size: 17,
+                    ),
+                    label: Text(
+                      isDeleteMode ? 'Cancel' : 'Delete',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isDeleteMode
+                          ? AppTheme.secondaryTextColor(context)
+                          : AppTheme.dangerColor(context),
+                      side: BorderSide(
+                        color: isDeleteMode
+                            ? AppTheme.dividerColor(context)
+                            : AppTheme.dangerColor(context).withValues(alpha: 0.45),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      minimumSize: const Size(0, 38),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: const StadiumBorder(),
                     ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+                ],
+                if (canManageSongs && !isDeleteMode) ...[
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    onPressed: onCreateSong,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(
+                      'New Song',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    minimumSize: const Size(0, 40),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: const StadiumBorder(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryColor,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: const StadiumBorder(),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1317,20 +1476,133 @@ class _LanguageToggleButton extends StatelessWidget {
   }
 }
 
-/// 5. Clean Elevated Song Card (Language + Inline Key on left; single clear action on right; no BPM)
+/// Checklist Action Bar shown when Delete mode is active in Song Library
+class _DeleteChecklistBar extends StatelessWidget {
+  final int selectedCount;
+  final int totalCount;
+  final VoidCallback onSelectAll;
+  final VoidCallback onCancel;
+  final VoidCallback onDeleteSelected;
+
+  const _DeleteChecklistBar({
+    required this.selectedCount,
+    required this.totalCount,
+    required this.onSelectAll,
+    required this.onCancel,
+    required this.onDeleteSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppTheme.isDarkMode(context);
+    final danger = AppTheme.dangerColor(context);
+    final allSelected = totalCount > 0 && selectedCount == totalCount;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: danger.withValues(alpha: isDark ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: danger.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          TextButton.icon(
+            onPressed: totalCount > 0 ? onSelectAll : null,
+            icon: Icon(
+              allSelected
+                  ? Icons.check_box_rounded
+                  : Icons.check_box_outline_blank_rounded,
+              size: 18,
+            ),
+            label: Text(
+              allSelected ? 'Clear All' : 'Select All',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.primaryTextColor(context),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: const Size(0, 34),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '$selectedCount selected',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.secondaryTextColor(context),
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.secondaryTextColor(context),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: const Size(0, 34),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Cancel'),
+          ),
+          const SizedBox(width: 6),
+          ElevatedButton.icon(
+            onPressed: selectedCount > 0 ? onDeleteSelected : null,
+            icon: const Icon(Icons.delete_outline_rounded, size: 16),
+            label: Text(
+              selectedCount > 0 ? 'Delete ($selectedCount)' : 'Delete',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              disabledBackgroundColor:
+                  const Color(0xFFEF4444).withValues(alpha: 0.35),
+              disabledForegroundColor: Colors.white70,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: const Size(0, 34),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 5. Clean Elevated Song Card (Language + Inline Key on left; checklist mode or online save)
 class _SongListItem extends ConsumerWidget {
   final Song song;
   final bool isOnlineSearch;
+  final bool canManageSongs;
+  final bool isDeleteMode;
+  final bool isSelectedForDelete;
   final VoidCallback onTap;
   final VoidCallback onAddToLibrary;
-  final VoidCallback onDeleteFromLibrary;
 
   const _SongListItem({
     required this.song,
     required this.isOnlineSearch,
+    required this.canManageSongs,
+    this.isDeleteMode = false,
+    this.isSelectedForDelete = false,
     required this.onTap,
     required this.onAddToLibrary,
-    required this.onDeleteFromLibrary,
   });
 
   @override
@@ -1361,12 +1633,25 @@ class _SongListItem extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             child: Row(
               children: [
+                if (isDeleteMode) ...[
+                  Checkbox(
+                    value: isSelectedForDelete,
+                    onChanged: (_) => onTap(),
+                    activeColor: const Color(0xFFEF4444),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 // Leading Cover Art
                 SongCoverImage(
                   thumbnailUrl: song.thumbnailUrl,
                   title: song.title,
                   genre: song.genre,
-                  youtubeUrl: song.youtubeUrl,
+                  youtubeUrl: song.youtubeUrl ??
+                      SongYoutubeHelper.extractLinks(song).firstOrNull?.url,
                 ),
                 const SizedBox(width: 12),
 
@@ -1514,7 +1799,7 @@ class _SongListItem extends ConsumerWidget {
                         ],
                       ),
                     )
-                  else
+                  else if (canManageSongs)
                     OutlinedButton.icon(
                       onPressed: onAddToLibrary,
                       icon: const Icon(Icons.add_rounded, size: 16),
@@ -1541,16 +1826,6 @@ class _SongListItem extends ConsumerWidget {
                         ),
                       ),
                     ),
-                ] else ...[
-                  IconButton(
-                    tooltip: 'Remove from library',
-                    onPressed: onDeleteFromLibrary,
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 20,
-                      color: AppTheme.dangerColor(context).withValues(alpha: 0.85),
-                    ),
-                  ),
                 ],
               ],
             ),

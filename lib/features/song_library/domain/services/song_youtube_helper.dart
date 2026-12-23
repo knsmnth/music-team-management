@@ -220,11 +220,59 @@ class SongYoutubeHelper {
     return results;
   }
 
+  static final RegExp _rawYoutubeUrlRegex = RegExp(
+    r'https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?[^\s\]\)]*v=[a-zA-Z0-9_-]{11}[^\s\]\)]*|shorts\/[a-zA-Z0-9_-]{11}[^\s\]\)]*|embed\/[a-zA-Z0-9_-]{11}[^\s\]\)]*)|youtu\.be\/[a-zA-Z0-9_-]{11}[^\s\]\)]*)',
+    caseSensitive: false,
+  );
+
   /// Removes all `{youtube: ...}` directive lines so the lyrics editor stays clean.
   static String stripYoutubeDirectives(String content) {
     final lines = content.split('\n');
     final filtered = lines.where((line) => !_directiveRegex.hasMatch(line));
     return filtered.join('\n').trimLeft();
+  }
+
+  /// Extracts any raw YouTube URLs found in [content] and returns both the
+  /// extracted [SongYoutubeLink]s and the cleaned content with URLs removed.
+  static ({String cleanedContent, List<SongYoutubeLink> extractedLinks})
+      extractAndStripRawYoutubeUrls(
+    String content, {
+    String fallbackTitle = 'YouTube Reference',
+  }) {
+    final extracted = <SongYoutubeLink>[];
+    final seen = <String>{};
+
+    final withoutDirectives = stripYoutubeDirectives(content);
+    final cleanedLines = <String>[];
+
+    for (final line in withoutDirectives.split('\n')) {
+      var updatedLine = line;
+      for (final match in _rawYoutubeUrlRegex.allMatches(line)) {
+        final rawUrl = match.group(0);
+        if (rawUrl == null || rawUrl.trim().isEmpty || isPlaceholderUrl(rawUrl)) {
+          continue;
+        }
+        final link = fromRawUrl(
+          rawUrl,
+          title: fallbackTitle,
+          fallbackTitle: fallbackTitle,
+        );
+        if (seen.add(link.dedupeKey)) {
+          extracted.add(link);
+        }
+      }
+      updatedLine = updatedLine.replaceAll(_rawYoutubeUrlRegex, '').trimRight();
+      // Skip lines that became completely empty solely from removing a URL
+      if (line.trim().isNotEmpty && updatedLine.trim().isEmpty) {
+        continue;
+      }
+      cleanedLines.add(updatedLine);
+    }
+
+    return (
+      cleanedContent: cleanedLines.join('\n').trimLeft(),
+      extractedLinks: extracted,
+    );
   }
 
   /// Applies [links] as `{youtube: url | title}` directives in `content` and

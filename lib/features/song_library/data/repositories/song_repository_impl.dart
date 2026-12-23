@@ -56,8 +56,10 @@ class SongRepositoryImpl implements SongRepository {
     final enriched = <Song>[];
     for (final s in songs) {
       final domain = s.copyWith(isLocal: true);
-      if (domain.thumbnailUrl == null || domain.thumbnailUrl!.trim().isEmpty) {
-        final resolvedUrl = SongArtworkHelper.resolveCoverUrl(domain);
+      final resolvedUrl = SongArtworkHelper.resolveCoverUrl(domain);
+      if (domain.thumbnailUrl == null ||
+          domain.thumbnailUrl!.trim().isEmpty ||
+          domain.thumbnailUrl != resolvedUrl) {
         final updated = domain.copyWith(thumbnailUrl: resolvedUrl);
         await localDataSource.addSong(updated);
         enriched.add(updated);
@@ -154,6 +156,19 @@ class SongRepositoryImpl implements SongRepository {
       final remoteIds = remoteSupabaseSongs.map((s) => s.id).toSet();
       final remoteTitles =
           remoteSupabaseSongs.map((s) => s.title.toLowerCase().trim()).toSet();
+
+      // 3a. Reconcile remote deletions: remove any locally cached synced song
+      // whose Supabase UUID no longer exists on the server.
+      final staleLocalIds = <String>[];
+      for (final s in localSongs) {
+        if (UuidHelper.isValidUuid(s.id) && !remoteIds.contains(s.id)) {
+          staleLocalIds.add(s.id);
+        }
+      }
+      for (final staleId in staleLocalIds) {
+        await localDataSource.deleteSong(staleId);
+        localSongs.removeWhere((s) => s.id == staleId);
+      }
 
       for (var i = 0; i < localSongs.length; i++) {
         final s = localSongs[i];
@@ -257,6 +272,25 @@ class SongRepositoryImpl implements SongRepository {
     return result.song;
   }
 
+  String _formatSyncError(Object error) {
+    final msg = error.toString().toLowerCase();
+    if (msg.contains('auth_session_missing') ||
+        msg.contains('jwt') ||
+        msg.contains('401')) {
+      return 'Session expired — please sign out and sign in again.';
+    }
+    if (msg.contains('timeoutexception') || msg.contains('timed out')) {
+      return 'Connection timed out — check your internet and try again.';
+    }
+    if (msg.contains('42501') ||
+        msg.contains('row-level security') ||
+        msg.contains('permission denied') ||
+        msg.contains('403')) {
+      return 'Permission denied by server (RLS policy).';
+    }
+    return 'Could not reach Team Library server.';
+  }
+
   @override
   Future<SongSaveResult> addSongToLibraryWithStatus(Song song) async {
     final localSong = song.copyWith(
@@ -271,7 +305,7 @@ class SongRepositoryImpl implements SongRepository {
     try {
       final savedRemote = await supabaseDataSource
           .saveSong(SongModel.fromEntity(localSong))
-          .timeout(SupabaseConfig.requestTimeout);
+          .timeout(SupabaseConfig.writeTimeout);
       persistedSong = savedRemote.copyWith(
         isLocal: true,
         thumbnailUrl: SongArtworkHelper.resolveCoverUrl(savedRemote),
@@ -279,7 +313,7 @@ class SongRepositoryImpl implements SongRepository {
       syncedToCloud = true;
     } catch (e) {
       debugPrint('[SongRepository] Remote saveSong error: $e');
-      syncError = e.toString();
+      syncError = _formatSyncError(e);
     }
 
     // 2. Persist in-place to local cache
