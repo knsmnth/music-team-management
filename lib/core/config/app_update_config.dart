@@ -20,10 +20,10 @@ class AppUpdateConfig {
   /// folder discovery. Leave empty to auto-discover from [driveFolderId].
   static const String versionJsonFileId = '';
 
-  /// Fallback app version & build number matching `pubspec.yaml` (`1.0.4+5`),
+  /// Fallback app version & build number matching `pubspec.yaml` (`1.0.6+7`),
   /// used on non-Android platforms or when native package info is unavailable.
-  static const String fallbackVersion = '1.0.4';
-  static const int fallbackBuildNumber = 5;
+  static const String fallbackVersion = '1.0.6';
+  static const int fallbackBuildNumber = 7;
 
   /// Returns `true` when either a Drive folder ID or manifest file ID is set.
   static bool get isConfigured =>

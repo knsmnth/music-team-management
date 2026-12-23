@@ -1,9 +1,9 @@
 {
-  "version": "1.0.4",
-  "buildNumber": 5,
-  "apkFileName": "bansay-v1.0.4+5.apk",
+  "version": "1.0.6",
+  "buildNumber": 7,
+  "apkFileName": "bansay-v1.0.6+7.apk",
   "apkFileId": "",
   "apkDownloadUrl": "",
-  "releaseNotes": "- Added realtime Supabase sync across events, setlists, roles, and notifications\n- Added role assignment notifications and pending-role access gating\n- Improvements to Setlist Builder, Calendar, and Dashboard workflows",
+  "releaseNotes": "- Increased Supabase cloud sync timeout to 15s for slower connections\n- Added active auth session check and clear sync error messages when saving songs\n- Includes Team Library & Online Catalog sync, Realtime updates, and Custom/Online filters",
   "forceUpdate": false
 }
